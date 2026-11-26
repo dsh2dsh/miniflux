@@ -125,13 +125,15 @@ func (h *handler) refreshCategory(w http.ResponseWriter, r *http.Request,
 	id := request.RouteInt64Param(r, "categoryID")
 	ctx := r.Context()
 
-	err := h.store.NewBatchBuilder().
+	rows, err := h.store.NewBatchBuilder().
 		WithUserID(userID).
 		WithCategoryID(id).
 		WithoutDisabledFeeds().
 		ResetNextCheckAt(ctx)
 	if err != nil {
 		return err
+	} else if rows == 0 {
+		return response.ErrNotFound
 	}
 
 	logging.FromContext(ctx).Info(

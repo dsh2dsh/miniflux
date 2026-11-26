@@ -81,7 +81,7 @@ func (h *handler) refreshAllFeeds(w http.ResponseWriter, r *http.Request,
 	ctx := r.Context()
 	userID := request.UserID(r)
 
-	err := h.store.NewBatchBuilder().
+	_, err := h.store.NewBatchBuilder().
 		WithUserID(userID).
 		WithoutDisabledFeeds().
 		WithErrorLimit(config.PollingErrorLimit()).

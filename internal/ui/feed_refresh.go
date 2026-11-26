@@ -54,7 +54,7 @@ func (h *handler) refreshAllFeeds(w http.ResponseWriter, r *http.Request) {
 
 	// We allow the end-user to force refresh all its feeds without taking into
 	// consideration the number of errors.
-	err := h.store.NewBatchBuilder().
+	_, err := h.store.NewBatchBuilder().
 		WithUserID(userID).
 		WithoutDisabledFeeds().
 		ResetNextCheckAt(r.Context())

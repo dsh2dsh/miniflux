@@ -669,6 +669,46 @@ func (self *EndpointTestSuite) TestMarkCategoryAsReadEndpoint() {
 	self.checkFeedIsRead(feedID)
 }
 
+func (self *EndpointTestSuite) TestRefreshCategoryEndpoint_ok() {
+	feedID := self.createFeed()
+
+	feed, err := self.client.Feed(feedID)
+	self.Require().NoError(err)
+	self.Require().NotNil(feed)
+
+	self.Require().NoError(self.client.RefreshCategory(feed.Category.ID))
+}
+
+func (self *EndpointTestSuite) TestRefreshCategoryEndpoint_notExists() {
+	feedID := self.createFeed()
+
+	feed, err := self.client.Feed(feedID)
+	self.Require().NoError(err)
+	self.Require().NotNil(feed)
+
+	self.Require().ErrorIs(self.client.RefreshCategory(0), client.ErrNotFound,
+		"Refreshing an inexisting category should raise a not found error")
+}
+
+func (self *EndpointTestSuite) TestRefreshCategoryEndpoint_anotherUser() {
+	user, err := self.admin.CreateUser(self.cfg.RandomUsername(),
+		self.cfg.RegularPassword, false)
+	self.Require().NoError(err)
+	self.Require().NotNil(user)
+	self.T().Cleanup(func() {
+		self.Require().NoError(self.admin.DeleteUser(user.ID))
+	})
+
+	otherClient := client.NewClient(self.cfg.BaseURL, user.Username,
+		self.cfg.RegularPassword)
+	self.Require().NotNil(otherClient)
+
+	category := self.createCategory()
+	self.Require().ErrorIs(self.client.RefreshCategory(category.ID),
+		client.ErrNotFound,
+		"Refreshing a category of another user should raise a not found error")
+}
+
 func (self *EndpointTestSuite) TestCreateFeedEndpoint() {
 	category := self.createCategory()
 	self.createFeedWith(model.FeedCreationRequest{

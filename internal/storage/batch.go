@@ -83,7 +83,7 @@ func (b *BatchBuilder) FetchJobs(ctx context.Context) ([]model.Job, error) {
 	return jobs, nil
 }
 
-func (b *BatchBuilder) ResetNextCheckAt(ctx context.Context) error {
+func (b *BatchBuilder) ResetNextCheckAt(ctx context.Context) (int64, error) {
 	query := `
 UPDATE feeds SET
   parsing_error_count = 0,
@@ -94,8 +94,9 @@ UPDATE feeds SET
 		query += " WHERE " + strings.Join(b.conditions, " AND ")
 	}
 
-	if _, err := b.db.Exec(ctx, query, b.args...); err != nil {
-		return fmt.Errorf("storage: failed reset next check: %w", err)
+	result, err := b.db.Exec(ctx, query, b.args...)
+	if err != nil {
+		return 0, fmt.Errorf("storage: failed reset next check: %w", err)
 	}
-	return nil
+	return result.RowsAffected(), nil
 }
