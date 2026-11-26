@@ -6,6 +6,7 @@ package client
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"reflect"
@@ -1296,6 +1297,279 @@ func TestUpdateEnclosure(t *testing.T) {
 		MediaProgression: 10,
 	}); err != nil {
 		t.Fatalf("Expected no error, got %v", err)
+	}
+}
+
+func TestEntryIDsFilterSerialization(t *testing.T) {
+	var optionalFalse bool
+	optionalTrue := true
+
+	tests := []struct {
+		name   string
+		filter *EntryIDsFilter
+		query  string
+	}{
+		{
+			name:   "empty_filter",
+			filter: &EntryIDsFilter{},
+			query:  "?direction=desc&order=id",
+		},
+		{
+			name:   "non_positive_pagination",
+			filter: &EntryIDsFilter{Limit: -1, Offset: -1},
+			query:  "?direction=desc&order=id",
+		},
+		{
+			name:   "starred_false",
+			filter: &EntryIDsFilter{Starred: &optionalFalse},
+			query:  "?direction=desc&order=id&starred=false",
+		},
+		{
+			name:   "order",
+			filter: &EntryIDsFilter{Order: "published_at"},
+			query:  "?direction=desc&order=published_at",
+		},
+		{
+			name:   "direction",
+			filter: &EntryIDsFilter{Direction: "asc"},
+			query:  "?direction=asc&order=id",
+		},
+		{
+			name:   "feed_id",
+			filter: &EntryIDsFilter{FeedID: 4294967297},
+			query:  "?direction=desc&feed_id=4294967297&order=id",
+		},
+		{
+			name:   "category_id",
+			filter: &EntryIDsFilter{CategoryID: 4294967298},
+			query:  "?category_id=4294967298&direction=desc&order=id",
+		},
+		{
+			name:   "before",
+			filter: &EntryIDsFilter{Before: 2147483648},
+			query:  "?before=2147483648&direction=desc&order=id",
+		},
+		{
+			name:   "after",
+			filter: &EntryIDsFilter{After: 2147483649},
+			query:  "?after=2147483649&direction=desc&order=id",
+		},
+		{
+			name:   "published_before",
+			filter: &EntryIDsFilter{PublishedBefore: 2147483650},
+			query:  "?direction=desc&order=id&published_before=2147483650",
+		},
+		{
+			name:   "published_after",
+			filter: &EntryIDsFilter{PublishedAfter: 2147483651},
+			query:  "?direction=desc&order=id&published_after=2147483651",
+		},
+		{
+			name:   "changed_before",
+			filter: &EntryIDsFilter{ChangedBefore: 2147483652},
+			query:  "?changed_before=2147483652&direction=desc&order=id",
+		},
+		{
+			name:   "changed_after",
+			filter: &EntryIDsFilter{ChangedAfter: 2147483653},
+			query:  "?changed_after=2147483653&direction=desc&order=id",
+		},
+		{
+			name:   "before_entry_id",
+			filter: &EntryIDsFilter{BeforeEntryID: 4294967299},
+			query:  "?before_entry_id=4294967299&direction=desc&order=id",
+		},
+		{
+			name:   "after_entry_id",
+			filter: &EntryIDsFilter{AfterEntryID: 4294967300},
+			query:  "?after_entry_id=4294967300&direction=desc&order=id",
+		},
+		{
+			name:   "search_encoding",
+			filter: &EntryIDsFilter{Search: `go client & "feeds" + tags`},
+			query:  "?direction=desc&order=id&search=go+client+%26+%22feeds%22+%2B+tags",
+		},
+		{
+			name: "repeated_statuses",
+			filter: &EntryIDsFilter{
+				Statuses: []string{
+					model.EntryStatusRead,
+					model.EntryStatusUnread,
+					model.EntryStatusRead,
+				},
+			},
+			query: "?direction=desc&order=id&status=read&status=unread&status=read",
+		},
+		{
+			name: "statuses_override_status",
+			filter: &EntryIDsFilter{
+				Status:   "removed",
+				Statuses: []string{model.EntryStatusRead, model.EntryStatusUnread},
+			},
+			query: "?direction=desc&order=id&status=read&status=unread",
+		},
+		{
+			name: "empty_statuses_preserve_status",
+			filter: &EntryIDsFilter{
+				Status:   model.EntryStatusUnread,
+				Statuses: []string{},
+			},
+			query: "?direction=desc&order=id&status=unread",
+		},
+		{
+			name:   "repeated_tags",
+			filter: &EntryIDsFilter{Tags: []string{"go", "release notes", "go"}},
+			query:  "?direction=desc&order=id&tags=go&tags=release+notes&tags=go",
+		},
+		{
+			name:   "globally_visible_true",
+			filter: &EntryIDsFilter{GloballyVisible: &optionalTrue},
+			query:  "?direction=desc&globally_visible=true&order=id",
+		},
+		{
+			name:   "globally_visible_false",
+			filter: &EntryIDsFilter{GloballyVisible: &optionalFalse},
+			query:  "?direction=desc&globally_visible=false&order=id",
+		},
+		{
+			name:   "zero_boundaries",
+			filter: &EntryIDsFilter{Status: model.EntryStatusUnread},
+			query:  "?direction=desc&order=id&status=unread",
+		},
+		{
+			name:   "negative_feed_id",
+			filter: &EntryIDsFilter{FeedID: -1},
+			query:  "?direction=desc&feed_id=-1&order=id",
+		},
+		{
+			name:   "negative_category_id",
+			filter: &EntryIDsFilter{CategoryID: -2},
+			query:  "?category_id=-2&direction=desc&order=id",
+		},
+		{
+			name:   "negative_before",
+			filter: &EntryIDsFilter{Before: -3},
+			query:  "?before=-3&direction=desc&order=id",
+		},
+		{
+			name:   "negative_after",
+			filter: &EntryIDsFilter{After: -4},
+			query:  "?after=-4&direction=desc&order=id",
+		},
+		{
+			name:   "negative_published_before",
+			filter: &EntryIDsFilter{PublishedBefore: -5},
+			query:  "?direction=desc&order=id&published_before=-5",
+		},
+		{
+			name:   "negative_published_after",
+			filter: &EntryIDsFilter{PublishedAfter: -6},
+			query:  "?direction=desc&order=id&published_after=-6",
+		},
+		{
+			name:   "negative_changed_before",
+			filter: &EntryIDsFilter{ChangedBefore: -7},
+			query:  "?changed_before=-7&direction=desc&order=id",
+		},
+		{
+			name:   "negative_changed_after",
+			filter: &EntryIDsFilter{ChangedAfter: -8},
+			query:  "?changed_after=-8&direction=desc&order=id",
+		},
+		{
+			name:   "negative_before_entry_id",
+			filter: &EntryIDsFilter{BeforeEntryID: -9},
+			query:  "?before_entry_id=-9&direction=desc&order=id",
+		},
+		{
+			name:   "negative_after_entry_id",
+			filter: &EntryIDsFilter{AfterEntryID: -10},
+			query:  "?after_entry_id=-10&direction=desc&order=id",
+		},
+	}
+	expected := &EntryIDsResultSet{Total: 1, EntryIDs: []int64{42}}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := NewClientWithOptions(
+				"http://mf",
+				WithHTTPClient(
+					newFakeHTTPClient(t, func(t *testing.T, req *http.Request) *http.Response {
+						expectRequest(t, http.MethodGet, "http://mf/v1/entries/ids"+tt.query, nil, req)
+						return jsonResponseFrom(t, http.StatusOK, http.Header{}, expected)
+					})))
+			res, err := client.EntryIDsContext(t.Context(), tt.filter)
+			require.NoError(t, err)
+			assert.Equal(t, expected, res,
+				"Expected %s, got %s", asJSON(expected), asJSON(res))
+		})
+	}
+}
+
+func TestEntryIDsContextBadRequest(t *testing.T) {
+	client := NewClientWithOptions(
+		"http://mf",
+		WithHTTPClient(
+			newFakeHTTPClient(t, func(t *testing.T, req *http.Request) *http.Response {
+				expectRequest(t, http.MethodGet, "http://mf/v1/entries/ids?direction=desc&feed_id=-1&order=id&status=unread", nil, req)
+				return jsonResponseFrom(t, http.StatusBadRequest, http.Header{}, errorResponse{
+					ErrorMessage: "Invalid feed_id query parameter",
+				})
+			})))
+	res, err := client.EntryIDsContext(t.Context(), &EntryIDsFilter{Status: model.EntryStatusUnread, FeedID: -1})
+	if !errors.Is(err, ErrBadRequest) {
+		t.Fatalf("Expected ErrBadRequest, got %v", err)
+	}
+	if res != nil {
+		t.Fatalf("Expected no result on error, got %s", asJSON(res))
+	}
+}
+
+func TestEntryIDsWithAllFilters(t *testing.T) {
+	var optionalFalse bool
+
+	filter := &EntryIDsFilter{
+		Limit:           2,
+		Offset:          5,
+		Starred:         &optionalFalse,
+		Status:          "removed",
+		Order:           "published_at",
+		Direction:       "asc",
+		FeedID:          42,
+		CategoryID:      7,
+		Before:          1800000000,
+		After:           1700000000,
+		PublishedBefore: 1790000000,
+		PublishedAfter:  1710000000,
+		ChangedBefore:   1780000000,
+		ChangedAfter:    1720000000,
+		BeforeEntryID:   100,
+		AfterEntryID:    10,
+		Search:          `go & "rss"`,
+		Statuses:        []string{model.EntryStatusUnread, model.EntryStatusRead},
+		Tags:            []string{"go", "release notes"},
+		GloballyVisible: &optionalFalse,
+	}
+	expected := &EntryIDsResultSet{Total: 1, EntryIDs: []int64{42}}
+	const expectedURL = "http://mf/v1/entries/ids?after=1700000000&after_entry_id=10" +
+		"&before=1800000000&before_entry_id=100&category_id=7" +
+		"&changed_after=1720000000&changed_before=1780000000&direction=asc" +
+		"&feed_id=42&globally_visible=false&limit=2&offset=5&order=published_at" +
+		"&published_after=1710000000&published_before=1790000000" +
+		"&search=go+%26+%22rss%22&starred=false&status=unread&status=read" +
+		"&tags=go&tags=release+notes"
+	client := NewClientWithOptions(
+		"http://mf",
+		WithHTTPClient(
+			newFakeHTTPClient(t, func(t *testing.T, req *http.Request) *http.Response {
+				expectRequest(t, http.MethodGet, expectedURL, nil, req)
+				return jsonResponseFrom(t, http.StatusOK, http.Header{}, expected)
+			})))
+	res, err := client.EntryIDs(filter)
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+	if !reflect.DeepEqual(res, expected) {
+		t.Fatalf("Expected %s, got %s", asJSON(expected), asJSON(res))
 	}
 }
 
