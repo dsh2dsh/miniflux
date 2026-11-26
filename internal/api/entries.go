@@ -204,10 +204,11 @@ func (self *entriesFinder) Entries(r *http.Request) (*entriesResponse, error) {
 		WithTags(request.QueryStringParamList(r, "tags")).
 		WithContent(self.fetchContent).
 		WithoutStatus(model.EntryStatusRemoved)
+	self.filter(b, r)
+
 	if order != "id" {
 		b.WithSorting("id", direction)
 	}
-	self.filter(b, r)
 
 	var entries model.Entries
 	g.Go(func() (err error) {
