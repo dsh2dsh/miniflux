@@ -80,7 +80,8 @@ func checkAndSimplifyTags(addTags, removeTags []Stream) (map[StreamType]bool, er
 	for _, s := range addTags {
 		switch s.Type {
 		case ReadStream:
-			if _, ok := tags[KeptUnreadStream]; ok {
+			// kept-unread is stored as ReadStream=false
+			if read, ok := tags[ReadStream]; ok && !read {
 				return nil, errSimultaneously
 			}
 			tags[ReadStream] = true
