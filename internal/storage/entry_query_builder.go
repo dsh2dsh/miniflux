@@ -235,6 +235,18 @@ func (self *EntryQueryBuilder) WithoutStatus(status string) *EntryQueryBuilder {
 // WithSorting add a sort expression.
 func (self *EntryQueryBuilder) WithSorting(column, direction string,
 ) *EntryQueryBuilder {
+	var identColumn pgx.Identifier
+	switch column {
+	case "id", "status", "changed_at", "published_at", "created_at", "title", "author":
+		identColumn = pgx.Identifier([]string{"e", column})
+	case "category_title":
+		identColumn = pgx.Identifier([]string{"c", "title"})
+	case "category_id":
+		identColumn = pgx.Identifier([]string{"f", column})
+	default:
+		return self
+	}
+
 	switch {
 	case strings.EqualFold(direction, "ASC"):
 		direction = "ASC"
@@ -245,7 +257,7 @@ func (self *EntryQueryBuilder) WithSorting(column, direction string,
 	}
 
 	self.sortExpressions = append(self.sortExpressions,
-		pgx.Identifier([]string{"e", column}).Sanitize()+" "+direction)
+		identColumn.Sanitize()+" "+direction)
 	return self
 }
 
@@ -506,7 +518,9 @@ func (self *EntryQueryBuilder) buildHighConds() string {
 func (self *EntryQueryBuilder) GetEntryIDs(ctx context.Context) ([]int64, error) {
 	rows, _ := self.db.Query(ctx, `
 SELECT e.id
-  FROM entries e LEFT JOIN feeds f ON f.id=e.feed_id
+  FROM entries e
+    LEFT JOIN feeds f ON f.id = e.feed_id
+    LEFT JOIN categories c ON c.id = f.category_id
  WHERE `+self.buildCondition()+self.buildSorting()+self.buildLimitOffset(),
 		self.args...)
 
