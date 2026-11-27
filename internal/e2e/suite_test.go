@@ -1,0 +1,149 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/suite"
+
+	"miniflux.app/v2/internal/client"
+	"miniflux.app/v2/internal/model"
+)
+
+type TestSuite struct {
+	suite.Suite
+
+	cfg   *integrationConfig
+	admin *client.Client
+
+	user   *model.User
+	client *client.Client
+}
+
+func TestEndpointSuite(t *testing.T) {
+	cfg := newIntegrationConfig(t)
+	admin := client.NewClient(cfg.BaseURL, cfg.AdminUsername,
+		cfg.AdminPassword)
+	require.NotNil(t, admin)
+	require.NoError(t, admin.Healthcheck())
+
+	l, err := net.Listen("tcp", cfg.TestListenAddr)
+	require.NoError(t, err)
+	ts := httptest.NewUnstartedServer(http.FileServer(http.Dir("testdata")))
+	ts.Listener = l
+	ts.Start()
+	t.Log("httptest.Server listens on", ts.URL)
+
+	t.Cleanup(func() {
+		t.Log("closing httptest.Server ...")
+		ts.Close()
+	})
+
+	for method := range reflect.TypeFor[*TestSuite]().Methods() {
+		if !strings.HasPrefix(method.Name, "Test") {
+			continue
+		}
+		t.Run(method.Name, func(t *testing.T) {
+			t.Parallel()
+			testSuite := TestSuite{cfg: cfg, admin: admin}
+			testSuite.SetT(t)
+			testSuite.SetupTest()
+			t.Cleanup(testSuite.TearDownTest)
+			method.Func.Call([]reflect.Value{
+				reflect.ValueOf(&testSuite),
+				reflect.ValueOf(t),
+			})
+		})
+	}
+}
+
+func (self *TestSuite) SetupTest() {
+	username := self.cfg.RandomUsername()
+	user, err := self.admin.CreateUser(username, self.cfg.RegularPassword, false)
+	self.Require().NoError(err)
+	self.Require().NotNil(user)
+	self.Require().Equal(username, user.Username, "Invalid username")
+	self.user = user
+
+	client := client.NewClient(self.cfg.BaseURL, user.Username,
+		self.cfg.RegularPassword)
+	self.Require().NotNil(client)
+	self.client = client
+}
+
+func (self *TestSuite) TearDownTest() {
+	if self.user == nil {
+		return
+	}
+
+	self.Require().NoError(self.admin.DeleteUser(self.user.ID))
+	self.user = nil
+	self.client = nil
+}
+
+func (self *TestSuite) createFeed(t *testing.T) int64 {
+	t.Helper()
+	return self.createFeedWith(t, model.FeedCreationRequest{})
+}
+
+func (self *TestSuite) createFeedWith(t *testing.T, r model.FeedCreationRequest,
+) int64 {
+	t.Helper()
+
+	if r.FeedURL == "" {
+		r.FeedURL = self.cfg.FeedURL
+	}
+
+	feedID, err := self.client.CreateFeed(&r)
+	require.NoError(t, err)
+	assert.NotZero(t, feedID, "Invalid feedID")
+	return feedID
+}
+
+func (self *TestSuite) checkFeedIsRead(t *testing.T, feedID int64) {
+	t.Helper()
+
+	results, err := self.client.FeedEntries(feedID, nil)
+	require.NoError(t, err)
+	require.NotNil(t, results)
+	t.Log("Got entries:", len(results.Entries))
+
+	i := slices.IndexFunc(results.Entries, func(entry *model.Entry) bool {
+		return entry.Status != model.EntryStatusRead
+	})
+
+	if !assert.Equal(t, -1, i) {
+		entry := results.Entries[i]
+		t.Logf("Status for entry %d was %q instead of %q",
+			entry.ID, entry.Status, model.EntryStatusRead)
+	}
+}
+
+func (self *TestSuite) createCategory(t *testing.T) *model.Category {
+	t.Helper()
+	category, err := self.client.CreateCategory("My category")
+	require.NoError(t, err)
+	require.NotNil(t, category)
+	return category
+}
+
+func (self *TestSuite) makeFeedURL(t *testing.T, p string) *url.URL {
+	t.Helper()
+
+	u, err := url.Parse(self.cfg.FeedURL)
+	require.NoError(t, err)
+
+	u2, err := url.Parse(p)
+	require.NoError(t, err)
+	return u.ResolveReference(u2)
+}
