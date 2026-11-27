@@ -57,8 +57,8 @@ func TestEndpointSuite(t *testing.T) {
 			t.Parallel()
 			testSuite := TestSuite{cfg: cfg, admin: admin}
 			testSuite.SetT(t)
-			testSuite.SetupTest()
-			t.Cleanup(testSuite.TearDownTest)
+			testSuite.SetupTest(t)
+			t.Cleanup(func() { testSuite.TearDownTest(t) })
 			method.Func.Call([]reflect.Value{
 				reflect.ValueOf(&testSuite),
 				reflect.ValueOf(t),
@@ -67,26 +67,33 @@ func TestEndpointSuite(t *testing.T) {
 	}
 }
 
-func (self *TestSuite) SetupTest() {
+func (self *TestSuite) SetupTest(t *testing.T) {
+	self.user, self.client = self.makeRandomUser(t)
+}
+
+func (self *TestSuite) makeRandomUser(t *testing.T) (*model.User,
+	*client.Client,
+) {
+	t.Helper()
+
 	username := self.cfg.RandomUsername()
 	user, err := self.admin.CreateUser(username, self.cfg.RegularPassword, false)
-	self.Require().NoError(err)
-	self.Require().NotNil(user)
-	self.Require().Equal(username, user.Username, "Invalid username")
-	self.user = user
+	require.NoError(t, err)
+	require.NotNil(t, user)
+	require.Equal(t, username, user.Username, "Invalid username")
 
 	client := client.NewClient(self.cfg.BaseURL, user.Username,
 		self.cfg.RegularPassword)
-	self.Require().NotNil(client)
-	self.client = client
+	require.NotNil(t, client)
+	return user, client
 }
 
-func (self *TestSuite) TearDownTest() {
+func (self *TestSuite) TearDownTest(t *testing.T) {
 	if self.user == nil {
 		return
 	}
 
-	self.Require().NoError(self.admin.DeleteUser(self.user.ID))
+	require.NoError(t, self.admin.DeleteUser(self.user.ID))
 	self.user = nil
 	self.client = nil
 }

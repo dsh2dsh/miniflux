@@ -520,20 +520,9 @@ func (self *TestSuite) TestRefreshCategoryEndpoint_notExists(t *testing.T) {
 }
 
 func (self *TestSuite) TestRefreshCategoryEndpoint_anotherUser(t *testing.T) {
-	user, err := self.admin.CreateUser(self.cfg.RandomUsername(),
-		self.cfg.RegularPassword, false)
-	self.Require().NoError(err)
-	self.Require().NotNil(user)
-	self.T().Cleanup(func() {
-		self.Require().NoError(self.admin.DeleteUser(user.ID))
-	})
-
-	otherClient := client.NewClient(self.cfg.BaseURL, user.Username,
-		self.cfg.RegularPassword)
-	self.Require().NotNil(otherClient)
-
 	category := self.createCategory(t)
-	self.Require().ErrorIs(self.client.RefreshCategory(category.ID),
+	_, userClient := self.makeRandomUser(t)
+	self.Require().ErrorIs(userClient.RefreshCategory(category.ID),
 		client.ErrNotFound,
 		"Refreshing a category of another user should raise a not found error")
 }
@@ -997,19 +986,8 @@ func (self *TestSuite) TestGetIconByIconIDFromAnotherUser(t *testing.T) {
 
 	// Another user without access to that feed must not be able to fetch the
 	// icon.
-	user, err := self.admin.CreateUser(self.cfg.RandomUsername(),
-		self.cfg.RegularPassword, false)
-	self.Require().NoError(err)
-	self.Require().NotNil(user)
-	self.T().Cleanup(func() {
-		self.Require().NoError(self.admin.DeleteUser(user.ID))
-	})
-
-	otherClient := client.NewClient(self.cfg.BaseURL, user.Username,
-		self.cfg.RegularPassword)
-	self.Require().NotNil(otherClient)
-
-	_, err = otherClient.Icon(icon.ID)
+	_, userClient := self.makeRandomUser(t)
+	_, err = userClient.Icon(icon.ID)
 	self.Require().ErrorIs(err, client.ErrNotFound,
 		"Fetching an icon owned by another user should return a 'not found' error")
 }
