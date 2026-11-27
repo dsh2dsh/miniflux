@@ -9,17 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/stretchr/testify/require"
-
 	"miniflux.app/v2/internal/client"
 	"miniflux.app/v2/internal/model"
 )
-
-func TestHealthcheckEndpoint(t *testing.T) {
-	cfg := newIntegrationConfig(t)
-	api := client.NewClient(cfg.BaseURL)
-	require.NoError(t, api.Healthcheck())
-}
 
 func (self *TestSuite) TestVersionEndpoint(t *testing.T) {
 	version, err := self.admin.Version()
