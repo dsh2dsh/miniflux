@@ -13,16 +13,17 @@ import (
 )
 
 type integrationConfig struct {
-	BaseURL           string `env:"TEST_MINIFLUX_BASE_URL,required"`
-	AdminUsername     string `env:"ADMIN_USERNAME,required"`
-	AdminPassword     string `env:"ADMIN_PASSWORD,required"`
-	RegularUsername   string `env:"TEST_MINIFLUX_REGULAR_USERNAME_PREFIX"`
-	RegularPassword   string `env:"TEST_MINIFLUX_REGULAR_PASSWORD"`
-	FeedURL           string `env:"TEST_MINIFLUX_FEED_URL"`
-	FeedTitle         string `env:"TEST_MINIFLUX_FEED_TITLE"`
-	SubscriptionTitle string `env:"TEST_MINIFLUX_SUBSCRIPTION_TITLE"`
-	WebsiteURL        string `env:"TEST_MINIFLUX_WEBSITE_URL"`
-	TestListenAddr    string `env:"TEST_LISTEN_ADDR"`
+	BaseURL              string `env:"TEST_MINIFLUX_BASE_URL,required"`
+	AdminUsername        string `env:"ADMIN_USERNAME,required"`
+	AdminPassword        string `env:"ADMIN_PASSWORD,required"`
+	RegularUsername      string `env:"TEST_MINIFLUX_REGULAR_USERNAME_PREFIX"`
+	RegularPassword      string `env:"TEST_MINIFLUX_REGULAR_PASSWORD"`
+	GoogleReaderPassword string `env:"TEST_MINIFLUX_GOOGLE_READER_PASSWORD"`
+	FeedURL              string `env:"TEST_MINIFLUX_FEED_URL"`
+	FeedTitle            string `env:"TEST_MINIFLUX_FEED_TITLE"`
+	SubscriptionTitle    string `env:"TEST_MINIFLUX_SUBSCRIPTION_TITLE"`
+	WebsiteURL           string `env:"TEST_MINIFLUX_WEBSITE_URL"`
+	TestListenAddr       string `env:"TEST_LISTEN_ADDR"`
 
 	seq atomic.Int64
 }
@@ -31,13 +32,14 @@ func newIntegrationConfig(t *testing.T) *integrationConfig {
 	t.Helper()
 
 	c := &integrationConfig{
-		RegularUsername:   "regular_test_user",
-		RegularPassword:   "regular_test_user_password",
-		FeedURL:           "http://127.0.0.1:8000/feed.xml",
-		FeedTitle:         "Miniflux",
-		SubscriptionTitle: "Miniflux",
-		WebsiteURL:        "http://127.0.0.1:8000",
-		TestListenAddr:    "127.0.0.1:8000",
+		RegularUsername:      "regular_test_user",
+		RegularPassword:      "regular_test_user_password",
+		GoogleReaderPassword: "google_reader_test_password",
+		FeedURL:              "http://127.0.0.1:8000/feed.xml",
+		FeedTitle:            "Miniflux",
+		SubscriptionTitle:    "Miniflux",
+		WebsiteURL:           "http://127.0.0.1:8000",
+		TestListenAddr:       "127.0.0.1:8000",
 	}
 
 	err := dotenv.New().Load(func() error { return env.Parse(c) })

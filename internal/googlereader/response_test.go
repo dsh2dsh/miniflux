@@ -12,7 +12,7 @@ import (
 )
 
 func TestLoginResponseString(t *testing.T) {
-	result := loginResponse{SID: "user/sid", LSID: "user/lsid", Auth: "user/auth"}.String()
+	result := LoginResponse{SID: "user/sid", LSID: "user/lsid", Auth: "user/auth"}.String()
 	const expected = "SID=user/sid\nLSID=user/lsid\nAuth=user/auth\n"
 	assert.Equal(t, expected, result, "Unexpected login response")
 }

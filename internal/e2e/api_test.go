@@ -243,18 +243,6 @@ func (self *TestSuite) TestUpdateUserEndpoint(t *testing.T) {
 			},
 		},
 		{
-			name: "enable google reader",
-			req: model.UserModificationRequest{
-				GoogleReaderPassword: new("google reader password"),
-			},
-			assert: func(t *testing.T, user *model.User) {
-				i := user.Integration()
-				assert.True(t, i.GoogleReaderEnabled, "google reader not enabled")
-				assert.NotEmpty(t, i.GoogleReaderPassword,
-					"google reader password is empty")
-			},
-		},
-		{
 			name: "disable google reader",
 			req: model.UserModificationRequest{
 				GoogleReaderPassword: new(""),
@@ -264,6 +252,18 @@ func (self *TestSuite) TestUpdateUserEndpoint(t *testing.T) {
 				assert.False(t, i.GoogleReaderEnabled, "google reader is enabled")
 				assert.Empty(t, i.GoogleReaderPassword,
 					"google reader password isn't empty")
+			},
+		},
+		{
+			name: "enable google reader",
+			req: model.UserModificationRequest{
+				GoogleReaderPassword: new("google reader password"),
+			},
+			assert: func(t *testing.T, user *model.User) {
+				i := user.Integration()
+				assert.True(t, i.GoogleReaderEnabled, "google reader not enabled")
+				assert.NotEmpty(t, i.GoogleReaderPassword,
+					"google reader password is empty")
 			},
 		},
 	}

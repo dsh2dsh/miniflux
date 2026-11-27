@@ -222,7 +222,7 @@ func (h *handler) clientLogin(w http.ResponseWriter, r *http.Request) {
 	token := sess.ID
 	log.Debug("[GoogleReader] Created token", slog.String("token", token))
 
-	result := loginResponse{SID: token, LSID: token, Auth: token}
+	result := LoginResponse{SID: token, LSID: token, Auth: token}
 	if r.Form.Get("output") == "json" {
 		response.MarshalJSON(w, r, &result)
 		return
@@ -1001,7 +1001,7 @@ func (h *handler) serveHandler(w http.ResponseWriter, r *http.Request,
 }
 
 func (h *handler) userInfoHandler(w http.ResponseWriter, r *http.Request,
-) (*userInfoResponse, error) {
+) (*UserInfoResponse, error) {
 	ctx := r.Context()
 	logging.FromContext(ctx).Debug("[GoogleReader] Handle /user-info",
 		slog.String("handler", "userInfoHandler"),
@@ -1014,7 +1014,7 @@ func (h *handler) userInfoHandler(w http.ResponseWriter, r *http.Request,
 
 	user := request.User(r)
 	userId := strconv.FormatInt(user.ID, 10)
-	userInfo := &userInfoResponse{
+	userInfo := &UserInfoResponse{
 		UserID:        userId,
 		UserName:      user.Username,
 		UserProfileID: userId,

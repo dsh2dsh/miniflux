@@ -97,123 +97,127 @@ type UserModificationRequest struct {
 	GoogleReaderPassword            *string  `json:"googlereader_password,omitempty"`
 }
 
+func (self *UserModificationRequest) Empty() bool {
+	return *self == UserModificationRequest{}
+}
+
 // Patch updates the User object with the modification request.
-func (u *UserModificationRequest) Patch(user *User) error {
-	if u.Username != nil {
-		user.Username = *u.Username
+func (self *UserModificationRequest) Patch(user *User) error {
+	if self.Username != nil {
+		user.Username = *self.Username
 	}
 
-	if u.Password != nil {
-		user.Password = *u.Password
+	if self.Password != nil {
+		user.Password = *self.Password
 	}
 
-	if u.IsAdmin != nil {
-		user.IsAdmin = *u.IsAdmin
+	if self.IsAdmin != nil {
+		user.IsAdmin = *self.IsAdmin
 	}
 
-	if u.Theme != nil {
-		user.Theme = *u.Theme
+	if self.Theme != nil {
+		user.Theme = *self.Theme
 	}
 
-	if u.Language != nil {
-		user.Language = *u.Language
+	if self.Language != nil {
+		user.Language = *self.Language
 	}
 
-	if u.Timezone != nil {
-		user.Timezone = *u.Timezone
+	if self.Timezone != nil {
+		user.Timezone = *self.Timezone
 	}
 
-	if u.EntryDirection != nil {
-		user.EntryDirection = *u.EntryDirection
+	if self.EntryDirection != nil {
+		user.EntryDirection = *self.EntryDirection
 	}
 
-	if u.EntryOrder != nil {
-		user.EntryOrder = *u.EntryOrder
+	if self.EntryOrder != nil {
+		user.EntryOrder = *self.EntryOrder
 	}
 
-	if u.Stylesheet != nil {
-		user.Stylesheet = *u.Stylesheet
+	if self.Stylesheet != nil {
+		user.Stylesheet = *self.Stylesheet
 	}
 
-	if u.CustomJS != nil {
-		user.CustomJS = *u.CustomJS
+	if self.CustomJS != nil {
+		user.CustomJS = *self.CustomJS
 	}
 
-	if u.ExternalFontHosts != nil {
-		user.ExternalFontHosts = *u.ExternalFontHosts
+	if self.ExternalFontHosts != nil {
+		user.ExternalFontHosts = *self.ExternalFontHosts
 	}
 
-	if u.EntriesPerPage != nil {
-		user.EntriesPerPage = *u.EntriesPerPage
+	if self.EntriesPerPage != nil {
+		user.EntriesPerPage = *self.EntriesPerPage
 	}
 
-	if u.KeyboardShortcuts != nil {
-		user.KeyboardShortcuts = *u.KeyboardShortcuts
+	if self.KeyboardShortcuts != nil {
+		user.KeyboardShortcuts = *self.KeyboardShortcuts
 	}
 
-	if u.ShowReadingTime != nil {
-		user.ShowReadingTime = *u.ShowReadingTime
+	if self.ShowReadingTime != nil {
+		user.ShowReadingTime = *self.ShowReadingTime
 	}
 
-	if u.EntrySwipe != nil {
-		user.EntrySwipe = *u.EntrySwipe
+	if self.EntrySwipe != nil {
+		user.EntrySwipe = *self.EntrySwipe
 	}
 
-	if u.GestureNav != nil {
-		user.GestureNav = *u.GestureNav
+	if self.GestureNav != nil {
+		user.GestureNav = *self.GestureNav
 	}
 
-	if u.DisplayMode != nil {
-		user.DisplayMode = *u.DisplayMode
+	if self.DisplayMode != nil {
+		user.DisplayMode = *self.DisplayMode
 	}
 
-	if u.DefaultReadingSpeed != nil {
-		user.DefaultReadingSpeed = *u.DefaultReadingSpeed
+	if self.DefaultReadingSpeed != nil {
+		user.DefaultReadingSpeed = *self.DefaultReadingSpeed
 	}
 
-	if u.CJKReadingSpeed != nil {
-		user.CJKReadingSpeed = *u.CJKReadingSpeed
+	if self.CJKReadingSpeed != nil {
+		user.CJKReadingSpeed = *self.CJKReadingSpeed
 	}
 
-	if u.DefaultHomePage != nil {
-		user.DefaultHomePage = *u.DefaultHomePage
+	if self.DefaultHomePage != nil {
+		user.DefaultHomePage = *self.DefaultHomePage
 	}
 
-	if u.CategoriesSortingOrder != nil {
-		user.CategoriesSortingOrder = *u.CategoriesSortingOrder
+	if self.CategoriesSortingOrder != nil {
+		user.CategoriesSortingOrder = *self.CategoriesSortingOrder
 	}
 
-	if u.MarkReadOnView != nil {
-		user.MarkReadOnView = *u.MarkReadOnView
+	if self.MarkReadOnView != nil {
+		user.MarkReadOnView = *self.MarkReadOnView
 	}
 
-	if u.MarkReadOnMediaPlayerCompletion != nil {
-		user.MarkReadOnMediaPlayerCompletion = *u.MarkReadOnMediaPlayerCompletion
+	if self.MarkReadOnMediaPlayerCompletion != nil {
+		user.MarkReadOnMediaPlayerCompletion = *self.MarkReadOnMediaPlayerCompletion
 	}
 
-	if u.MediaPlaybackRate != nil {
-		user.MediaPlaybackRate = *u.MediaPlaybackRate
+	if self.MediaPlaybackRate != nil {
+		user.MediaPlaybackRate = *self.MediaPlaybackRate
 	}
 
-	if u.BlockFilterEntryRules != nil {
-		user.BlockFilterEntryRules = *u.BlockFilterEntryRules
+	if self.BlockFilterEntryRules != nil {
+		user.BlockFilterEntryRules = *self.BlockFilterEntryRules
 	}
 
-	if u.KeepFilterEntryRules != nil {
-		user.KeepFilterEntryRules = *u.KeepFilterEntryRules
+	if self.KeepFilterEntryRules != nil {
+		user.KeepFilterEntryRules = *self.KeepFilterEntryRules
 	}
 
-	if u.AlwaysOpenExternalLinks != nil {
-		user.Extra.AlwaysOpenExternalLinks = *u.AlwaysOpenExternalLinks
+	if self.AlwaysOpenExternalLinks != nil {
+		user.Extra.AlwaysOpenExternalLinks = *self.AlwaysOpenExternalLinks
 	}
 
-	if u.OpenExternalLinkSameTab != nil {
-		user.Extra.OpenExternalLinkSameTab = *u.OpenExternalLinkSameTab
+	if self.OpenExternalLinkSameTab != nil {
+		user.Extra.OpenExternalLinkSameTab = *self.OpenExternalLinkSameTab
 	}
 
-	if u.GoogleReaderPassword != nil {
+	if self.GoogleReaderPassword != nil {
 		i := user.Integration()
-		pw := *u.GoogleReaderPassword
+		pw := *self.GoogleReaderPassword
 		if pw != "" {
 			hash, err := crypto.HashPassword(pw)
 			if err != nil {
