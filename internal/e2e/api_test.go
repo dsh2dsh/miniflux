@@ -1,8 +1,6 @@
-// SPDX-FileCopyrightText: Copyright The Miniflux Authors. All rights reserved.
-// SPDX-License-Identifier: Apache-2.0
 //go:build e2e
 
-package api
+package e2e
 
 import (
 	"bytes"

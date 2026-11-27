@@ -6,7 +6,7 @@ e2e:
 	createdb -U postgres -O miniflux -E UTF-8 --locale en_US.UTF-8 \
 		-T template0 miniflux_test
 	go run ./cmd/api -local
-	go test -v -count=1 -tags e2e ${E2E_TEST_ARGS} ./internal/api || \
+	go test -v -count=1 -tags e2e ${E2E_TEST_ARGS} ./internal/e2e || \
 		${MAKECMD} clean-e2e-error
 	${MAKECMD} clean-e2e
 
