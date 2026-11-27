@@ -11,13 +11,9 @@ import (
 	"net/url"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 
-	"github.com/caarlos0/env/v11"
-	dotenv "github.com/dsh2dsh/expx-dotenv"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
@@ -25,43 +21,6 @@ import (
 	"miniflux.app/v2/internal/client"
 	"miniflux.app/v2/internal/model"
 )
-
-type integrationConfig struct {
-	BaseURL           string `env:"TEST_MINIFLUX_BASE_URL,required"`
-	AdminUsername     string `env:"ADMIN_USERNAME,required"`
-	AdminPassword     string `env:"ADMIN_PASSWORD,required"`
-	RegularUsername   string `env:"TEST_MINIFLUX_REGULAR_USERNAME_PREFIX"`
-	RegularPassword   string `env:"TEST_MINIFLUX_REGULAR_PASSWORD"`
-	FeedURL           string `env:"TEST_MINIFLUX_FEED_URL"`
-	FeedTitle         string `env:"TEST_MINIFLUX_FEED_TITLE"`
-	SubscriptionTitle string `env:"TEST_MINIFLUX_SUBSCRIPTION_TITLE"`
-	WebsiteURL        string `env:"TEST_MINIFLUX_WEBSITE_URL"`
-	TestListenAddr    string `env:"TEST_LISTEN_ADDR"`
-
-	seq atomic.Int64
-}
-
-func newIntegrationConfig(t *testing.T) *integrationConfig {
-	t.Helper()
-
-	c := &integrationConfig{
-		RegularUsername:   "regular_test_user",
-		RegularPassword:   "regular_test_user_password",
-		FeedURL:           "http://127.0.0.1:8000/feed.xml",
-		FeedTitle:         "Miniflux",
-		SubscriptionTitle: "Miniflux",
-		WebsiteURL:        "http://127.0.0.1:8000",
-		TestListenAddr:    "127.0.0.1:8000",
-	}
-
-	err := dotenv.New().Load(func() error { return env.Parse(c) })
-	require.NoError(t, err)
-	return c
-}
-
-func (self *integrationConfig) RandomUsername() string {
-	return self.RegularUsername + "_" + strconv.FormatInt(self.seq.Add(1), 16)
-}
 
 func TestHealthcheckEndpoint(t *testing.T) {
 	cfg := newIntegrationConfig(t)
