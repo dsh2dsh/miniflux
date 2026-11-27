@@ -20,6 +20,7 @@ import (
 
 	"github.com/caarlos0/env/v11"
 	dotenv "github.com/dsh2dsh/expx-dotenv"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
@@ -99,7 +100,10 @@ func TestEndpointSuite(t *testing.T) {
 			testSuite.SetT(t)
 			testSuite.SetupTest()
 			t.Cleanup(testSuite.TearDownTest)
-			method.Func.Call([]reflect.Value{reflect.ValueOf(&testSuite)})
+			method.Func.Call([]reflect.Value{
+				reflect.ValueOf(&testSuite),
+				reflect.ValueOf(t),
+			})
 		})
 	}
 }
@@ -138,7 +142,64 @@ func (self *TestSuite) TearDownTest() {
 	self.client = nil
 }
 
-func (self *TestSuite) TestVersionEndpoint() {
+func (self *TestSuite) createFeed(t *testing.T) int64 {
+	t.Helper()
+	return self.createFeedWith(t, model.FeedCreationRequest{})
+}
+
+func (self *TestSuite) createFeedWith(t *testing.T, r model.FeedCreationRequest,
+) int64 {
+	t.Helper()
+
+	if r.FeedURL == "" {
+		r.FeedURL = self.cfg.FeedURL
+	}
+
+	feedID, err := self.client.CreateFeed(&r)
+	require.NoError(t, err)
+	assert.NotZero(t, feedID, "Invalid feedID")
+	return feedID
+}
+
+func (self *TestSuite) checkFeedIsRead(t *testing.T, feedID int64) {
+	t.Helper()
+
+	results, err := self.client.FeedEntries(feedID, nil)
+	require.NoError(t, err)
+	require.NotNil(t, results)
+	t.Log("Got entries:", len(results.Entries))
+
+	i := slices.IndexFunc(results.Entries, func(entry *model.Entry) bool {
+		return entry.Status != model.EntryStatusRead
+	})
+
+	if !assert.Equal(t, -1, i) {
+		entry := results.Entries[i]
+		t.Logf("Status for entry %d was %q instead of %q",
+			entry.ID, entry.Status, model.EntryStatusRead)
+	}
+}
+
+func (self *TestSuite) createCategory(t *testing.T) *model.Category {
+	t.Helper()
+	category, err := self.client.CreateCategory("My category")
+	require.NoError(t, err)
+	require.NotNil(t, category)
+	return category
+}
+
+func (self *TestSuite) makeFeedURL(t *testing.T, p string) *url.URL {
+	t.Helper()
+
+	u, err := url.Parse(self.cfg.FeedURL)
+	require.NoError(t, err)
+
+	u2, err := url.Parse(p)
+	require.NoError(t, err)
+	return u.ResolveReference(u2)
+}
+
+func (self *TestSuite) TestVersionEndpoint(t *testing.T) {
 	version, err := self.admin.Version()
 	self.Require().NoError(err)
 	self.Require().NotNil(version)
@@ -148,7 +209,7 @@ func (self *TestSuite) TestVersionEndpoint() {
 	self.NotEmpty(version.OS, "OS should not be empty")
 }
 
-func (self *TestSuite) TestInvalidCredentials() {
+func (self *TestSuite) TestInvalidCredentials(t *testing.T) {
 	api := client.NewClient(self.cfg.BaseURL, "invalid", "invalid")
 	self.Require().NotNil(api)
 
@@ -158,13 +219,13 @@ func (self *TestSuite) TestInvalidCredentials() {
 		`A "Not Authorized" error should be raised`)
 }
 
-func (self *TestSuite) TestGetMeEndpoint() {
+func (self *TestSuite) TestGetMeEndpoint(t *testing.T) {
 	user, err := self.admin.Me()
 	self.Require().NoError(err)
 	self.Equal(self.cfg.AdminUsername, user.Username)
 }
 
-func (self *TestSuite) TestGetUsersEndpointAsAdmin() {
+func (self *TestSuite) TestGetUsersEndpointAsAdmin(t *testing.T) {
 	users, err := self.admin.Users()
 	self.Require().NoError(err)
 
@@ -183,13 +244,13 @@ func (self *TestSuite) TestGetUsersEndpointAsAdmin() {
 	self.Equal(500, users[0].CJKReadingSpeed, "Invalid cjk reading speed")
 }
 
-func (self *TestSuite) TestGetUsersEndpointAsRegularUser() {
+func (self *TestSuite) TestGetUsersEndpointAsRegularUser(t *testing.T) {
 	_, err := self.client.Users()
 	self.Require().Error(err,
 		"Regular users should not have access to the users endpoint")
 }
 
-func (self *TestSuite) TestCreateUserEndpointAsAdmin() {
+func (self *TestSuite) TestCreateUserEndpointAsAdmin(t *testing.T) {
 	self.Empty(self.user.Password, "Invalid password")
 	self.Equal("en_US", self.user.Language, "Invalid language")
 	self.Equal("system_sans_serif", self.user.Theme, "Invalid theme")
@@ -204,20 +265,20 @@ func (self *TestSuite) TestCreateUserEndpointAsAdmin() {
 	self.Equal(500, self.user.CJKReadingSpeed, "Invalid cjk reading speed")
 }
 
-func (self *TestSuite) TestCreateUserEndpointAsRegularUser() {
+func (self *TestSuite) TestCreateUserEndpointAsRegularUser(t *testing.T) {
 	_, err := self.client.CreateUser(self.cfg.RandomUsername(),
 		self.cfg.RegularPassword, false)
 	self.Require().Error(err,
 		"Regular users should not have access to the create user endpoint")
 }
 
-func (self *TestSuite) TestCannotCreateDuplicateUser() {
+func (self *TestSuite) TestCannotCreateDuplicateUser(t *testing.T) {
 	_, err := self.admin.CreateUser(self.cfg.AdminUsername,
 		self.cfg.AdminPassword, true)
 	self.Require().Error(err, "Duplicated users should not be allowed")
 }
 
-func (self *TestSuite) TestRemoveUserEndpointAsAdmin() {
+func (self *TestSuite) TestRemoveUserEndpointAsAdmin(t *testing.T) {
 	user, err := self.admin.CreateUser(self.cfg.RandomUsername(),
 		self.cfg.RegularPassword, false)
 	self.Require().NoError(err)
@@ -228,13 +289,13 @@ func (self *TestSuite) TestRemoveUserEndpointAsAdmin() {
 	self.Require().ErrorIs(err, client.ErrNotFound)
 }
 
-func (self *TestSuite) TestRemoveUserEndpointAsRegularUser() {
+func (self *TestSuite) TestRemoveUserEndpointAsRegularUser(t *testing.T) {
 	err := self.client.DeleteUser(self.user.ID)
 	self.Require().Error(err,
 		"Regular users should not have access to the remove user endpoint")
 }
 
-func (self *TestSuite) TestGetUserByIDEndpointAsAdmin() {
+func (self *TestSuite) TestGetUserByIDEndpointAsAdmin(t *testing.T) {
 	user, err := self.admin.Me()
 	self.Require().NoError(err)
 	self.Require().NotNil(user)
@@ -265,13 +326,13 @@ func (self *TestSuite) TestGetUserByIDEndpointAsAdmin() {
 	self.Equal(user.EntryOrder, userByID.EntryOrder, "Invalid entry order")
 }
 
-func (self *TestSuite) TestGetUserByIDEndpointAsRegularUser() {
+func (self *TestSuite) TestGetUserByIDEndpointAsRegularUser(t *testing.T) {
 	_, err := self.client.UserByID(self.user.ID)
 	self.Require().Error(err,
 		"Regular users should not have access to the user by ID endpoint")
 }
 
-func (self *TestSuite) TestGetUserByUsernameEndpointAsAdmin() {
+func (self *TestSuite) TestGetUserByUsernameEndpointAsAdmin(t *testing.T) {
 	user, err := self.admin.Me()
 	self.Require().NoError(err)
 	self.Require().NotNil(user)
@@ -299,13 +360,13 @@ func (self *TestSuite) TestGetUserByUsernameEndpointAsAdmin() {
 		"Invalid entry direction")
 }
 
-func (self *TestSuite) TestGetUserByUsernameEndpointAsRegularUser() {
+func (self *TestSuite) TestGetUserByUsernameEndpointAsRegularUser(t *testing.T) {
 	_, err := self.client.UserByUsername(self.user.Username)
 	self.Require().Error(err,
 		"Regular users should not have access to the user by username endpoint")
 }
 
-func (self *TestSuite) TestUpdateUserEndpoint() {
+func (self *TestSuite) TestUpdateUserEndpoint(t *testing.T) {
 	const js = "alert('Hello, World!');"
 
 	tests := []struct {
@@ -380,7 +441,7 @@ func (self *TestSuite) TestUpdateUserEndpoint() {
 	}
 }
 
-func (self *TestSuite) TestRegularUsersCannotUpdateOtherUsers() {
+func (self *TestSuite) TestRegularUsersCannotUpdateOtherUsers(t *testing.T) {
 	adminUser, err := self.admin.Me()
 	self.Require().NoError(err)
 	self.Require().NotNil(adminUser)
@@ -394,7 +455,7 @@ func (self *TestSuite) TestRegularUsersCannotUpdateOtherUsers() {
 		"Regular users should not be able to update other users")
 }
 
-func (self *TestSuite) TestAPIKeysEndpoint() {
+func (self *TestSuite) TestAPIKeysEndpoint(t *testing.T) {
 	apiKeys, err := self.client.APIKeys()
 	self.Require().NoError(err)
 	self.Empty(apiKeys, "Expected no API keys")
@@ -451,51 +512,13 @@ func (self *TestSuite) TestAPIKeysEndpoint() {
 		"Creating an API key with an empty description should raise an error")
 }
 
-func (self *TestSuite) TestMarkUserAsReadEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestMarkUserAsReadEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	self.Require().NoError(self.client.MarkAllAsRead(self.user.ID))
-	self.checkFeedIsRead(feedID)
+	self.checkFeedIsRead(t, feedID)
 }
 
-func (self *TestSuite) createFeed() int64 {
-	self.T().Helper()
-	return self.createFeedWith(model.FeedCreationRequest{})
-}
-
-func (self *TestSuite) createFeedWith(r model.FeedCreationRequest,
-) int64 {
-	self.T().Helper()
-
-	if r.FeedURL == "" {
-		r.FeedURL = self.cfg.FeedURL
-	}
-
-	feedID, err := self.client.CreateFeed(&r)
-	self.Require().NoError(err)
-	self.NotZero(feedID, "Invalid feedID")
-	return feedID
-}
-
-func (self *TestSuite) checkFeedIsRead(feedID int64) {
-	self.T().Helper()
-
-	results, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err)
-	self.Require().NotNil(results)
-	self.T().Log("Got entries:", len(results.Entries))
-
-	i := slices.IndexFunc(results.Entries, func(entry *model.Entry) bool {
-		return entry.Status != model.EntryStatusRead
-	})
-
-	if !self.Equal(-1, i) {
-		entry := results.Entries[i]
-		self.T().Logf("Status for entry %d was %q instead of %q",
-			entry.ID, entry.Status, model.EntryStatusRead)
-	}
-}
-
-func (self *TestSuite) TestCannotMarkUserAsReadAsOtherUser() {
+func (self *TestSuite) TestCannotMarkUserAsReadAsOtherUser(t *testing.T) {
 	adminUser, err := self.admin.Me()
 	self.Require().NoError(err)
 	self.Require().NotNil(adminUser)
@@ -505,37 +528,29 @@ func (self *TestSuite) TestCannotMarkUserAsReadAsOtherUser() {
 		"Non-admin users should not be able to mark another user as read")
 }
 
-func (self *TestSuite) TestCreateCategoryEndpoint() {
-	category := self.createCategory()
+func (self *TestSuite) TestCreateCategoryEndpoint(t *testing.T) {
+	category := self.createCategory(t)
 	self.NotEmpty(category.ID, "Invalid categoryID")
 	self.Positive(category.UserID, "Invalid userID")
 	self.Equal("My category", category.Title, "Invalid title")
 	self.False(category.HideGlobally, "Invalid hide globally value")
 }
 
-func (self *TestSuite) createCategory() *model.Category {
-	self.T().Helper()
-	category, err := self.client.CreateCategory("My category")
-	self.Require().NoError(err)
-	self.Require().NotNil(category)
-	return category
-}
-
-func (self *TestSuite) TestCreateCategoryWithEmptyTitle() {
+func (self *TestSuite) TestCreateCategoryWithEmptyTitle(t *testing.T) {
 	_, err := self.client.CreateCategory("")
 	self.T().Log(err)
 	self.Require().Error(err,
 		"Creating a category with an empty title should raise an error")
 }
 
-func (self *TestSuite) TestCannotCreateDuplicatedCategory() {
-	category := self.createCategory()
+func (self *TestSuite) TestCannotCreateDuplicatedCategory(t *testing.T) {
+	category := self.createCategory(t)
 	_, err := self.client.CreateCategory(category.Title)
 	self.T().Log(err)
 	self.Require().Error(err, "Duplicated categories should not be allowed")
 }
 
-func (self *TestSuite) TestCreateCategoryWithOptions() {
+func (self *TestSuite) TestCreateCategoryWithOptions(t *testing.T) {
 	categoryCreate := model.CategoryCreationRequest{
 		Title:        "My category",
 		HideGlobally: true,
@@ -557,8 +572,8 @@ func (self *TestSuite) TestCreateCategoryWithOptions() {
 	self.True(category.HideGlobally, "Invalid hide globally value")
 }
 
-func (self *TestSuite) TestUpdateCategoryEndpoint() {
-	category := self.createCategory()
+func (self *TestSuite) TestUpdateCategoryEndpoint(t *testing.T) {
+	category := self.createCategory(t)
 
 	const title = "new title"
 	updatedCategory, err := self.client.UpdateCategory(category.ID, title)
@@ -569,7 +584,7 @@ func (self *TestSuite) TestUpdateCategoryEndpoint() {
 	self.False(updatedCategory.HideGlobally, "Invalid hide globally value")
 }
 
-func (self *TestSuite) TestUpdateCategoryWithOptions() {
+func (self *TestSuite) TestUpdateCategoryWithOptions(t *testing.T) {
 	categoryCreate := model.CategoryCreationRequest{Title: "My category"}
 	newCategory, err := self.client.CreateCategoryWithOptions(&categoryCreate)
 	self.Require().NoError(err,
@@ -607,35 +622,35 @@ func (self *TestSuite) TestUpdateCategoryWithOptions() {
 	self.False(updatedCategory.HideGlobally, "Invalid hide globally value")
 }
 
-func (self *TestSuite) TestUpdateInexistingCategory() {
+func (self *TestSuite) TestUpdateInexistingCategory(t *testing.T) {
 	_, err := self.admin.UpdateCategory(123456789, "new title")
 	self.T().Log(err)
 	self.Require().Error(err,
 		"Updating an inexisting category should raise an error")
 }
 
-func (self *TestSuite) TestDeleteCategoryEndpoint() {
-	category := self.createCategory()
+func (self *TestSuite) TestDeleteCategoryEndpoint(t *testing.T) {
+	category := self.createCategory(t)
 	self.Require().NoError(self.client.DeleteCategory(category.ID))
 }
 
-func (self *TestSuite) TestCannotDeleteInexistingCategory() {
+func (self *TestSuite) TestCannotDeleteInexistingCategory(t *testing.T) {
 	err := self.admin.DeleteCategory(123456789)
 	self.T().Log(err)
 	self.Require().Error(err,
 		"Deleting an inexisting category should raise an error")
 }
 
-func (self *TestSuite) TestCannotDeleteCategoryOfAnotherUser() {
-	category := self.createCategory()
+func (self *TestSuite) TestCannotDeleteCategoryOfAnotherUser(t *testing.T) {
+	category := self.createCategory(t)
 	err := self.admin.DeleteCategory(category.ID)
 	self.T().Log(err)
 	self.Require().Error(err,
 		"Regular users should not be able to delete categories of other users")
 }
 
-func (self *TestSuite) TestGetCategoriesEndpoint() {
-	category := self.createCategory()
+func (self *TestSuite) TestGetCategoriesEndpoint(t *testing.T) {
+	category := self.createCategory(t)
 
 	categories, err := self.client.Categories()
 	self.Require().NoError(err)
@@ -660,17 +675,17 @@ func (self *TestSuite) TestGetCategoriesEndpoint() {
 	self.Zero(*categories[1].TotalUnread)
 }
 
-func (self *TestSuite) TestMarkCategoryAsReadEndpoint() {
-	category := self.createCategory()
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestMarkCategoryAsReadEndpoint(t *testing.T) {
+	category := self.createCategory(t)
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		CategoryID: category.ID,
 	})
 	self.Require().NoError(self.client.MarkCategoryAsRead(category.ID))
-	self.checkFeedIsRead(feedID)
+	self.checkFeedIsRead(t, feedID)
 }
 
-func (self *TestSuite) TestRefreshCategoryEndpoint_ok() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestRefreshCategoryEndpoint_ok(t *testing.T) {
+	feedID := self.createFeed(t)
 
 	feed, err := self.client.Feed(feedID)
 	self.Require().NoError(err)
@@ -679,8 +694,8 @@ func (self *TestSuite) TestRefreshCategoryEndpoint_ok() {
 	self.Require().NoError(self.client.RefreshCategory(feed.Category.ID))
 }
 
-func (self *TestSuite) TestRefreshCategoryEndpoint_notExists() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestRefreshCategoryEndpoint_notExists(t *testing.T) {
+	feedID := self.createFeed(t)
 
 	feed, err := self.client.Feed(feedID)
 	self.Require().NoError(err)
@@ -690,7 +705,7 @@ func (self *TestSuite) TestRefreshCategoryEndpoint_notExists() {
 		"Refreshing an inexisting category should raise a not found error")
 }
 
-func (self *TestSuite) TestRefreshCategoryEndpoint_anotherUser() {
+func (self *TestSuite) TestRefreshCategoryEndpoint_anotherUser(t *testing.T) {
 	user, err := self.admin.CreateUser(self.cfg.RandomUsername(),
 		self.cfg.RegularPassword, false)
 	self.Require().NoError(err)
@@ -703,23 +718,23 @@ func (self *TestSuite) TestRefreshCategoryEndpoint_anotherUser() {
 		self.cfg.RegularPassword)
 	self.Require().NotNil(otherClient)
 
-	category := self.createCategory()
+	category := self.createCategory(t)
 	self.Require().ErrorIs(self.client.RefreshCategory(category.ID),
 		client.ErrNotFound,
 		"Refreshing a category of another user should raise a not found error")
 }
 
-func (self *TestSuite) TestCreateFeedEndpoint() {
-	category := self.createCategory()
-	self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestCreateFeedEndpoint(t *testing.T) {
+	category := self.createCategory(t)
+	self.createFeedWith(t, model.FeedCreationRequest{
 		CategoryID: category.ID,
 	})
 }
 
-func (self *TestSuite) TestCreateFeedEndpoint_2entries() {
-	feedURL := self.makeFeedURL("/2entries.xml")
+func (self *TestSuite) TestCreateFeedEndpoint_2entries(t *testing.T) {
+	feedURL := self.makeFeedURL(t, "/2entries.xml")
 	self.T().Log(feedURL)
-	feedID := self.createFeedWith(
+	feedID := self.createFeedWith(t,
 		model.FeedCreationRequest{FeedURL: feedURL.String()})
 
 	result, err := self.client.FeedEntries(feedID, nil)
@@ -728,10 +743,10 @@ func (self *TestSuite) TestCreateFeedEndpoint_2entries() {
 	self.Len(result.Entries, 2)
 }
 
-func (self *TestSuite) TestCreateFeedEndpoint_2hash() {
-	feedURL := self.makeFeedURL("/2hash.xml")
+func (self *TestSuite) TestCreateFeedEndpoint_2hash(t *testing.T) {
+	feedURL := self.makeFeedURL(t, "/2hash.xml")
 	self.T().Log(feedURL)
-	feedID := self.createFeedWith(
+	feedID := self.createFeedWith(t,
 		model.FeedCreationRequest{FeedURL: feedURL.String()})
 
 	result, err := self.client.FeedEntries(feedID, nil)
@@ -740,8 +755,8 @@ func (self *TestSuite) TestCreateFeedEndpoint_2hash() {
 	self.Len(result.Entries, 1)
 }
 
-func (self *TestSuite) TestCannotCreateDuplicatedFeed() {
-	self.createFeed()
+func (self *TestSuite) TestCannotCreateDuplicatedFeed(t *testing.T) {
+	self.createFeed(t)
 	_, err := self.client.CreateFeed(&model.FeedCreationRequest{
 		FeedURL: self.cfg.FeedURL,
 	})
@@ -749,8 +764,8 @@ func (self *TestSuite) TestCannotCreateDuplicatedFeed() {
 	self.Require().Error(err, "Duplicated feeds should not be allowed")
 }
 
-func (self *TestSuite) TestFeedCreationWithoutCategory() {
-	self.createFeed()
+func (self *TestSuite) TestFeedCreationWithoutCategory(t *testing.T) {
+	self.createFeed(t)
 
 	categories, err := self.client.Categories()
 	self.Require().NoError(err)
@@ -781,7 +796,7 @@ func (self *TestSuite) TestFeedCreationWithoutCategory() {
 		"Import feeds without default category should not be allowed")
 }
 
-func (self *TestSuite) TestCreateFeedWithInexistingCategory() {
+func (self *TestSuite) TestCreateFeedWithInexistingCategory(t *testing.T) {
 	_, err := self.client.CreateFeed(&model.FeedCreationRequest{
 		FeedURL:    self.cfg.FeedURL,
 		CategoryID: 123456789,
@@ -791,14 +806,14 @@ func (self *TestSuite) TestCreateFeedWithInexistingCategory() {
 		"Creating a feed with an inexisting category should raise an error")
 }
 
-func (self *TestSuite) TestCreateFeedWithEmptyFeedURL() {
+func (self *TestSuite) TestCreateFeedWithEmptyFeedURL(t *testing.T) {
 	_, err := self.admin.CreateFeed(&model.FeedCreationRequest{})
 	self.T().Log(err)
 	self.Require().Error(err,
 		"Creating a feed with an empty feed URL should raise an error")
 }
 
-func (self *TestSuite) TestCreateFeedWithInvalidFeedURL() {
+func (self *TestSuite) TestCreateFeedWithInvalidFeedURL(t *testing.T) {
 	_, err := self.client.CreateFeed(&model.FeedCreationRequest{
 		FeedURL: "invalid_feed_url",
 	})
@@ -807,8 +822,8 @@ func (self *TestSuite) TestCreateFeedWithInvalidFeedURL() {
 		"Creating a feed with an invalid feed URL should raise an error")
 }
 
-func (self *TestSuite) TestCreateDisabledFeed() {
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestCreateDisabledFeed(t *testing.T) {
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		Disabled: true,
 	})
 
@@ -818,8 +833,8 @@ func (self *TestSuite) TestCreateDisabledFeed() {
 	self.True(feed.Disabled, "The feed should be disabled")
 }
 
-func (self *TestSuite) TestCreateFeedWithDisabledHTTPCache() {
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestCreateFeedWithDisabledHTTPCache(t *testing.T) {
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		IgnoreHTTPCache: true,
 	})
 
@@ -829,8 +844,8 @@ func (self *TestSuite) TestCreateFeedWithDisabledHTTPCache() {
 	self.True(feed.IgnoreHTTPCache, "The feed should ignore the HTTP cache")
 }
 
-func (self *TestSuite) TestCreateFeedWithScraperRule() {
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestCreateFeedWithScraperRule(t *testing.T) {
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		ScraperRules: "article",
 	})
 
@@ -841,9 +856,9 @@ func (self *TestSuite) TestCreateFeedWithScraperRule() {
 		`The feed should have the scraper rules set to "article"`)
 }
 
-func (self *TestSuite) TestUpdateFeedEndpoint() {
+func (self *TestSuite) TestUpdateFeedEndpoint(t *testing.T) {
 	const url = "https://example.org/feed.xml"
-	feedID := self.createFeed()
+	feedID := self.createFeed(t)
 	feedModify := model.FeedModificationRequest{
 		FeedURL: new(url),
 	}
@@ -854,12 +869,13 @@ func (self *TestSuite) TestUpdateFeedEndpoint() {
 	self.Equal(url, updatedFeed.FeedURL, "Invalid feed URL")
 }
 
-func (self *TestSuite) TestCannotHaveDuplicateFeedWhenUpdatingFeed() {
-	self.createFeed()
+func (self *TestSuite) TestCannotHaveDuplicateFeedWhenUpdatingFeed(t *testing.T,
+) {
+	self.createFeed(t)
 
-	feedURL := self.makeFeedURL("/2entries.xml")
+	feedURL := self.makeFeedURL(t, "/2entries.xml")
 	self.T().Log(feedURL)
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		FeedURL: feedURL.String(),
 	})
 
@@ -872,8 +888,8 @@ func (self *TestSuite) TestCannotHaveDuplicateFeedWhenUpdatingFeed() {
 	self.Require().Error(err, "Duplicated feeds should not be allowed")
 }
 
-func (self *TestSuite) TestUpdateFeedWithInvalidCategory() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestUpdateFeedWithInvalidCategory(t *testing.T) {
+	feedID := self.createFeed(t)
 
 	feedModify := model.FeedModificationRequest{
 		CategoryID: new(int64(123456789)),
@@ -885,7 +901,7 @@ func (self *TestSuite) TestUpdateFeedWithInvalidCategory() {
 		"Updating a feed with an inexisting category should raise an error")
 }
 
-func (self *TestSuite) TestCreateFeedWithInvalidRewriteRules() {
+func (self *TestSuite) TestCreateFeedWithInvalidRewriteRules(t *testing.T) {
 	_, err := self.client.CreateFeed(&model.FeedCreationRequest{
 		FeedURL:      self.cfg.FeedURL,
 		RewriteRules: `replace("["|"x")`,
@@ -895,8 +911,8 @@ func (self *TestSuite) TestCreateFeedWithInvalidRewriteRules() {
 		"Creating a feed with a malformed rewrite rule should raise an error")
 }
 
-func (self *TestSuite) TestUpdateFeedWithInvalidRewriteRules() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestUpdateFeedWithInvalidRewriteRules(t *testing.T) {
+	feedID := self.createFeed(t)
 	feedModify := model.FeedModificationRequest{
 		RewriteRules: new(`replace("["|"x")`),
 	}
@@ -907,7 +923,7 @@ func (self *TestSuite) TestUpdateFeedWithInvalidRewriteRules() {
 		"Updating a feed with a malformed rewrite rule should raise an error")
 }
 
-func (self *TestSuite) TestCreateFeedWithInvalidURLRewriteRules() {
+func (self *TestSuite) TestCreateFeedWithInvalidURLRewriteRules(t *testing.T) {
 	_, err := self.client.CreateFeed(&model.FeedCreationRequest{
 		FeedURL:         self.cfg.FeedURL,
 		UrlRewriteRules: "[",
@@ -917,7 +933,8 @@ func (self *TestSuite) TestCreateFeedWithInvalidURLRewriteRules() {
 		"Creating a feed with an invalid URL rewrite rule should raise an error")
 }
 
-func (self *TestSuite) TestCreateFeedWithInvalidRewriteRuleSelector() {
+func (self *TestSuite) TestCreateFeedWithInvalidRewriteRuleSelector(t *testing.T,
+) {
 	_, err := self.client.CreateFeed(&model.FeedCreationRequest{
 		FeedURL:      self.cfg.FeedURL,
 		RewriteRules: `remove("div:has(> p)")`,
@@ -927,8 +944,9 @@ func (self *TestSuite) TestCreateFeedWithInvalidRewriteRuleSelector() {
 		"Creating a feed with an invalid rewrite rule selector should raise an error")
 }
 
-func (self *TestSuite) TestUpdateFeedWithInvalidRewriteRuleSelector() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestUpdateFeedWithInvalidRewriteRuleSelector(t *testing.T,
+) {
+	feedID := self.createFeed(t)
 	feedModify := model.FeedModificationRequest{
 		RewriteRules: new(`remove("div:has(> p)")`),
 	}
@@ -939,7 +957,7 @@ func (self *TestSuite) TestUpdateFeedWithInvalidRewriteRuleSelector() {
 		"Updating a feed with an invalid rewrite rule selector should raise an error")
 }
 
-func (self *TestSuite) TestCreateFeedWithInvalidScraperRules() {
+func (self *TestSuite) TestCreateFeedWithInvalidScraperRules(t *testing.T) {
 	_, err := self.client.CreateFeed(&model.FeedCreationRequest{
 		FeedURL:      self.cfg.FeedURL,
 		ScraperRules: `div:has(> p)`,
@@ -949,8 +967,8 @@ func (self *TestSuite) TestCreateFeedWithInvalidScraperRules() {
 		"Creating a feed with invalid scraper rules should raise an error")
 }
 
-func (self *TestSuite) TestUpdateFeedWithInvalidScraperRules() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestUpdateFeedWithInvalidScraperRules(t *testing.T) {
+	feedID := self.createFeed(t)
 	feedModify := model.FeedModificationRequest{
 		ScraperRules: new(`div:has(> p)`),
 	}
@@ -961,8 +979,8 @@ func (self *TestSuite) TestUpdateFeedWithInvalidScraperRules() {
 		"Updating a feed with invalid scraper rules should raise an error")
 }
 
-func (self *TestSuite) TestUpdateFeedWithInvalidURLRewriteRules() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestUpdateFeedWithInvalidURLRewriteRules(t *testing.T) {
+	feedID := self.createFeed(t)
 	const rules = "["
 	feedModify := model.FeedModificationRequest{UrlRewriteRules: new(rules)}
 
@@ -972,7 +990,8 @@ func (self *TestSuite) TestUpdateFeedWithInvalidURLRewriteRules() {
 		"Updating a feed with an invalid URL rewrite rule should raise an error")
 }
 
-func (self *TestSuite) TestUpdateFeedEndpoint_CommentsURLTemplate() {
+func (self *TestSuite) TestUpdateFeedEndpoint_CommentsURLTemplate(t *testing.T,
+) {
 	tests := []struct {
 		name        string
 		commentsURL string
@@ -997,7 +1016,7 @@ func (self *TestSuite) TestUpdateFeedEndpoint_CommentsURLTemplate() {
 		},
 	}
 
-	feedID := self.createFeed()
+	feedID := self.createFeed(t)
 	for _, tt := range tests {
 		self.Run(tt.name, func() {
 			r := model.FeedModificationRequest{
@@ -1018,14 +1037,14 @@ func (self *TestSuite) TestUpdateFeedEndpoint_CommentsURLTemplate() {
 	}
 }
 
-func (self *TestSuite) TestMarkFeedAsReadEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestMarkFeedAsReadEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	self.Require().NoError(self.client.MarkFeedAsRead(feedID))
-	self.checkFeedIsRead(feedID)
+	self.checkFeedIsRead(t, feedID)
 }
 
-func (self *TestSuite) TestFetchCountersEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestFetchCountersEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 
 	counters, err := self.client.FetchCounters()
 	self.Require().NoError(err)
@@ -1035,32 +1054,32 @@ func (self *TestSuite) TestFetchCountersEndpoint() {
 	self.Positive(counters.UnreadCounters[feedID], "Invalid unread counter")
 }
 
-func (self *TestSuite) TestDeleteFeedEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestDeleteFeedEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	err := self.client.DeleteFeed(feedID)
 	self.Require().NoError(err)
 }
 
-func (self *TestSuite) TestRefreshAllFeedsEndpoint() {
-	self.createFeed()
+func (self *TestSuite) TestRefreshAllFeedsEndpoint(t *testing.T) {
+	self.createFeed(t)
 	self.Require().NoError(self.client.RefreshAllFeeds())
 }
 
-func (self *TestSuite) TestRefreshFeedEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestRefreshFeedEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	self.Require().NoError(self.client.RefreshFeed(feedID))
 	self.Require().NoError(self.client.ForceRefreshFeed(feedID))
 }
 
-func (self *TestSuite) TestRefreshFeedEndpoint_IgnoreHTTPCache() {
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestRefreshFeedEndpoint_IgnoreHTTPCache(t *testing.T) {
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		IgnoreHTTPCache: true,
 	})
 	self.Require().NoError(self.client.RefreshFeed(feedID))
 }
 
-func (self *TestSuite) TestRefreshFeedEndpoint_flushHistory() {
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestRefreshFeedEndpoint_flushHistory(t *testing.T) {
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		IgnoreHTTPCache: true,
 	})
 	self.Require().NoError(self.client.MarkFeedAsRead(feedID))
@@ -1068,25 +1087,25 @@ func (self *TestSuite) TestRefreshFeedEndpoint_flushHistory() {
 	self.Require().NoError(self.client.RefreshFeed(feedID))
 }
 
-func (self *TestSuite) TestRefreshFeedEndpoint_markedRead() {
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestRefreshFeedEndpoint_markedRead(t *testing.T) {
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		IgnoreHTTPCache: true,
 	})
 	self.Require().NoError(self.client.MarkFeedAsRead(feedID))
 	self.Require().NoError(self.client.RefreshFeed(feedID))
 }
 
-func (self *TestSuite) TestRefreshFeedEndpoint_dedup() {
-	self.createFeed()
+func (self *TestSuite) TestRefreshFeedEndpoint_dedup(t *testing.T) {
+	self.createFeed(t)
 
-	feedURL := self.makeFeedURL("/empty.xml")
+	feedURL := self.makeFeedURL(t, "/empty.xml")
 	self.T().Log(feedURL.String())
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		FeedURL:         feedURL.String(),
 		IgnoreHTTPCache: true,
 	})
 
-	feedURL = self.makeFeedURL("/dups.xml")
+	feedURL = self.makeFeedURL(t, "/dups.xml")
 	self.T().Log(feedURL.String())
 	feedModify := model.FeedModificationRequest{
 		FeedURL: new(feedURL.String()),
@@ -1108,19 +1127,8 @@ func (self *TestSuite) TestRefreshFeedEndpoint_dedup() {
 	self.Equal(model.EntryStatusRead, entry.Status)
 }
 
-func (self *TestSuite) makeFeedURL(p string) *url.URL {
-	self.T().Helper()
-
-	u, err := url.Parse(self.cfg.FeedURL)
-	self.Require().NoError(err)
-
-	u2, err := url.Parse(p)
-	self.Require().NoError(err)
-	return u.ResolveReference(u2)
-}
-
-func (self *TestSuite) TestGetFeedEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestGetFeedEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	feed, err := self.client.Feed(feedID)
 	self.Require().NoError(err)
 	self.Require().NotNil(feed)
@@ -1136,8 +1144,8 @@ func (self *TestSuite) TestGetFeedEndpoint() {
 	self.Equal(self.cfg.WebsiteURL, u.String(), "Invalid site URL")
 }
 
-func (self *TestSuite) TestGetFeedIcon() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestGetFeedIcon(t *testing.T) {
+	feedID := self.createFeed(t)
 	icon, err := self.client.FeedIcon(feedID)
 	self.Require().NoError(err)
 	self.Require().NotNil(icon)
@@ -1151,19 +1159,19 @@ func (self *TestSuite) TestGetFeedIcon() {
 	self.NotEmpty(icon.Data, "Invalid data")
 }
 
-func (self *TestSuite) TestGetFeedIconWithInexistingFeedID() {
+func (self *TestSuite) TestGetFeedIconWithInexistingFeedID(t *testing.T) {
 	_, err := self.admin.FeedIcon(123456789)
 	self.Require().Error(err, "Fetching the icon of an inexisting feed should raise an error")
 }
 
-func (self *TestSuite) TestGetIconWithInexistingIconID() {
+func (self *TestSuite) TestGetIconWithInexistingIconID(t *testing.T) {
 	_, err := self.client.Icon(123456789)
 	self.Require().ErrorIs(err, client.ErrNotFound,
 		"Fetching an inexisting icon should return a 'not found' error")
 }
 
-func (self *TestSuite) TestGetIconByIconIDFromAnotherUser() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestGetIconByIconIDFromAnotherUser(t *testing.T) {
+	feedID := self.createFeed(t)
 
 	icon, err := self.client.FeedIcon(feedID)
 	self.Require().NoError(err)
@@ -1192,8 +1200,8 @@ func (self *TestSuite) TestGetIconByIconIDFromAnotherUser() {
 		"Fetching an icon owned by another user should return a 'not found' error")
 }
 
-func (self *TestSuite) TestGetFeedsEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestGetFeedsEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	feeds, err := self.client.Feeds()
 	self.Require().NoError(err)
 	self.Len(feeds, 1, "Invalid number of feeds")
@@ -1201,9 +1209,9 @@ func (self *TestSuite) TestGetFeedsEndpoint() {
 	self.Equal(self.cfg.FeedURL, feeds[0].FeedURL, "Invalid feed URL")
 }
 
-func (self *TestSuite) TestGetCategoryFeedsEndpoint() {
-	category := self.createCategory()
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestGetCategoryFeedsEndpoint(t *testing.T) {
+	category := self.createCategory(t)
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		CategoryID: category.ID,
 	})
 
@@ -1214,8 +1222,8 @@ func (self *TestSuite) TestGetCategoryFeedsEndpoint() {
 	self.Equal(self.cfg.FeedURL, feeds[0].FeedURL, "Invalid feed URL")
 }
 
-func (self *TestSuite) TestExportEndpoint() {
-	self.createFeed()
+func (self *TestSuite) TestExportEndpoint(t *testing.T) {
+	self.createFeed(t)
 	exportedData, err := self.client.Export()
 	self.Require().NoError(err)
 	self.NotEmpty(exportedData, "Invalid exported data")
@@ -1223,7 +1231,7 @@ func (self *TestSuite) TestExportEndpoint() {
 		"Invalid OPML export")
 }
 
-func (self *TestSuite) TestImportEndpoint() {
+func (self *TestSuite) TestImportEndpoint(t *testing.T) {
 	data := `<?xml version="1.0" encoding="UTF-8"?>
 <opml version="2.0">
   <body>
@@ -1237,7 +1245,7 @@ func (self *TestSuite) TestImportEndpoint() {
 	self.Require().NoError(self.client.Import(io.NopCloser(bytesReader)))
 }
 
-func (self *TestSuite) TestDiscoverSubscriptionsEndpoint() {
+func (self *TestSuite) TestDiscoverSubscriptionsEndpoint(t *testing.T) {
 	subscriptions, err := self.admin.Discover(self.cfg.WebsiteURL)
 	self.Require().NoError(err)
 	self.Require().NotEmpty(subscriptions, "Invalid number of subscriptions")
@@ -1246,22 +1254,23 @@ func (self *TestSuite) TestDiscoverSubscriptionsEndpoint() {
 	self.Equal(self.cfg.FeedURL, subscriptions[0].URL, "Invalid URL")
 }
 
-func (self *TestSuite) TestDiscoverSubscriptionsWithInvalidURL() {
+func (self *TestSuite) TestDiscoverSubscriptionsWithInvalidURL(t *testing.T) {
 	_, err := self.admin.Discover("invalid_url")
 	self.T().Log(err)
 	self.Require().Error(err,
 		"Discovering subscriptions with an invalid URL should raise an error")
 }
 
-func (self *TestSuite) TestDiscoverSubscriptionsWithNoSubscription() {
+func (self *TestSuite) TestDiscoverSubscriptionsWithNoSubscription(t *testing.T,
+) {
 	_, err := self.admin.Discover(self.cfg.BaseURL)
 	self.T().Log(err)
 	self.Require().ErrorIs(err, client.ErrNotFound,
 		"Discovering subscriptions with no subscription should raise a 404 error")
 }
 
-func (self *TestSuite) TestGetAllFeedEntriesEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestGetAllFeedEntriesEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	results, err := self.client.FeedEntries(feedID, nil)
 	self.Require().NoError(err)
 	self.Require().NotNil(results)
@@ -1274,9 +1283,9 @@ func (self *TestSuite) TestGetAllFeedEntriesEndpoint() {
 	self.NotEmpty(results.Entries[0].Title, "Invalid title")
 }
 
-func (self *TestSuite) TestGetAllCategoryEntriesEndpoint() {
-	category := self.createCategory()
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestGetAllCategoryEntriesEndpoint(t *testing.T) {
+	category := self.createCategory(t)
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		CategoryID: category.ID,
 	})
 
@@ -1292,8 +1301,8 @@ func (self *TestSuite) TestGetAllCategoryEntriesEndpoint() {
 	self.NotEmpty(results.Entries[0].Title, "Invalid title")
 }
 
-func (self *TestSuite) TestGetAllEntriesEndpointWithFilter() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestGetAllEntriesEndpointWithFilter(t *testing.T) {
+	feedID := self.createFeed(t)
 
 	result, err := self.client.Entries(&client.Filter{FeedID: feedID})
 	self.Require().NoError(err)
@@ -1348,8 +1357,8 @@ func (self *TestSuite) TestGetAllEntriesEndpointWithFilter() {
 	self.Require().Error(err, "Using invalid order should raise an error")
 }
 
-func (self *TestSuite) TestGetGlobalEntriesEndpoint() {
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestGetGlobalEntriesEndpoint(t *testing.T) {
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		HideGlobally: true,
 	})
 
@@ -1374,8 +1383,8 @@ func (self *TestSuite) TestGetGlobalEntriesEndpoint() {
 	self.Empty(globallyVisibleEntries.Entries, "Expected no entries")
 }
 
-func (self *TestSuite) TestCannotGetRemovedEntries() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestCannotGetRemovedEntries(t *testing.T) {
+	feedID := self.createFeed(t)
 	feedEntries, err := self.client.FeedEntries(feedID, nil)
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(feedEntries)
@@ -1399,8 +1408,8 @@ func (self *TestSuite) TestCannotGetRemovedEntries() {
 	self.Equal(feedEntries.Total-1, updatedFeedEntries.Total)
 }
 
-func (self *TestSuite) TestUpdateEnclosureEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestUpdateEnclosureEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	result, err := self.client.FeedEntries(feedID, nil)
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(result)
@@ -1435,8 +1444,8 @@ func (self *TestSuite) TestUpdateEnclosureEndpoint() {
 	self.Require().Error(err)
 }
 
-func (self *TestSuite) TestGetEnclosureEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestGetEnclosureEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	result, err := self.client.FeedEntries(feedID, nil)
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(result)
@@ -1458,8 +1467,8 @@ func (self *TestSuite) TestGetEnclosureEndpoint() {
 	self.Equal(expectedEnclosure, &entry2.Enclosures()[0])
 }
 
-func (self *TestSuite) TestGetEntryEndpoints() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestGetEntryEndpoints(t *testing.T) {
+	feedID := self.createFeed(t)
 	result, err := self.client.FeedEntries(feedID, nil)
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(result)
@@ -1484,7 +1493,7 @@ func (self *TestSuite) TestGetEntryEndpoints() {
 	self.Equal(result.Entries[0].ID, entry.ID, "Invalid entryID")
 }
 
-func (self *TestSuite) TestGetEntryIDsEndpoint() {
+func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
 	// A new user should have no entries at all.
 	result, err := self.client.EntryIDs(nil)
 	self.Require().NoError(err)
@@ -1494,7 +1503,7 @@ func (self *TestSuite) TestGetEntryIDsEndpoint() {
 	self.Zero(result.Total, "Expected total to be 0 for a new user")
 
 	// Subscribe to a feed so there are entries.
-	feedID := self.createFeed()
+	feedID := self.createFeed(t)
 	allEntries, err := self.client.FeedEntries(feedID, nil)
 	self.Require().NoError(err)
 	self.Require().NotNil(allEntries)
@@ -1645,8 +1654,8 @@ func (self *TestSuite) TestGetEntryIDsEndpoint() {
 	self.Require().Error(err, "Expected error for invalid status parameter")
 }
 
-func (self *TestSuite) TestUpdateEntryStatusEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestUpdateEntryStatusEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	result, err := self.client.FeedEntries(feedID, nil)
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(result)
@@ -1662,8 +1671,8 @@ func (self *TestSuite) TestUpdateEntryStatusEndpoint() {
 	self.Equal(model.EntryStatusRead, entry.Status, "Invalid status")
 }
 
-func (self *TestSuite) TestUpdateEntriesStarredEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestUpdateEntriesStarredEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	result, err := self.client.FeedEntries(feedID, nil)
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(result)
@@ -1689,8 +1698,8 @@ func (self *TestSuite) TestUpdateEntriesStarredEndpoint() {
 	self.False(entry.Starred, "Expected entry to no longer be starred")
 }
 
-func (self *TestSuite) TestUpdateEntryEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestUpdateEntryEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	result, err := self.client.FeedEntries(feedID, nil)
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(result)
@@ -1715,8 +1724,8 @@ func (self *TestSuite) TestUpdateEntryEndpoint() {
 	self.Equal("New content", entry.Content, "Invalid content")
 }
 
-func (self *TestSuite) TestToggleBookmarkEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestToggleBookmarkEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	result, err := self.client.FeedEntries(feedID, &client.Filter{Limit: 1})
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(result)
@@ -1730,8 +1739,8 @@ func (self *TestSuite) TestToggleBookmarkEndpoint() {
 	self.True(entry.Starred, "The entry should be bookmarked")
 }
 
-func (self *TestSuite) TestSaveEntryEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestSaveEntryEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	result, err := self.client.FeedEntries(feedID, &client.Filter{Limit: 1})
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(result)
@@ -1742,15 +1751,15 @@ func (self *TestSuite) TestSaveEntryEndpoint() {
 		"Saving an entry should raise a bad request error because no integration is configured")
 }
 
-func (self *TestSuite) TestFetchIntegrationsStatusEndpoint() {
+func (self *TestSuite) TestFetchIntegrationsStatusEndpoint(t *testing.T) {
 	hasIntegrations, err := self.client.IntegrationsStatus()
 	self.Require().NoError(err, "Failed to fetch integrations status")
 	self.False(hasIntegrations,
 		"New user should not have integrations configured")
 }
 
-func (self *TestSuite) TestFetchContentEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestFetchContentEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	result, err := self.client.FeedEntries(feedID, &client.Filter{Limit: 1})
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(result)
@@ -1761,8 +1770,8 @@ func (self *TestSuite) TestFetchContentEndpoint() {
 	self.NotEmpty(content, "Invalid content")
 }
 
-func (self *TestSuite) TestFlushHistoryEndpoint() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestFlushHistoryEndpoint(t *testing.T) {
+	feedID := self.createFeed(t)
 	result, err := self.client.FeedEntries(feedID, &client.Filter{Limit: 3})
 	self.Require().NoError(err, "Failed to get entries")
 	self.Require().NotNil(result)
@@ -1782,9 +1791,9 @@ func (self *TestSuite) TestFlushHistoryEndpoint() {
 	self.Zero(readEntries.Total, "Invalid total")
 }
 
-func (self *TestSuite) TestImportEntries() {
-	feedURL := self.makeFeedURL("/empty.xml")
-	self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestImportEntries(t *testing.T) {
+	feedURL := self.makeFeedURL(t, "/empty.xml")
+	self.createFeedWith(t, model.FeedCreationRequest{
 		FeedURL: feedURL.String(),
 	})
 
@@ -1832,8 +1841,8 @@ func (self *TestSuite) TestImportEntries() {
 	self.True(res.Entries[0].Starred)
 }
 
-func (self *TestSuite) TestRefreshRemovedEntry() {
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestRefreshRemovedEntry(t *testing.T) {
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		IgnoreHTTPCache: true,
 	})
 	entries, err := self.client.FeedEntries(feedID, nil)
@@ -1851,7 +1860,7 @@ func (self *TestSuite) TestRefreshRemovedEntry() {
 	self.T().Log(err)
 	self.Require().ErrorIs(err, client.ErrNotFound)
 
-	feedURL := self.makeFeedURL("/updated_entry.xml")
+	feedURL := self.makeFeedURL(t, "/updated_entry.xml")
 	self.T().Log(feedURL)
 	_, err = self.client.UpdateFeed(feedID, &model.FeedModificationRequest{
 		FeedURL: new(feedURL.String()),
@@ -1866,8 +1875,8 @@ func (self *TestSuite) TestRefreshRemovedEntry() {
 	self.Equal(model.EntryStatusUnread, entry2.Status)
 }
 
-func (self *TestSuite) TestUpdateFeed_blockAuthors() {
-	feedID := self.createFeed()
+func (self *TestSuite) TestUpdateFeed_blockAuthors(t *testing.T) {
+	feedID := self.createFeed(t)
 	feedModify := model.FeedModificationRequest{
 		BlockAuthors: model.OptionalSlice(
 			[]string{"Team AA", "Promoted", "Team AA"}),
@@ -1892,8 +1901,8 @@ func (self *TestSuite) TestUpdateFeed_blockAuthors() {
 	self.Nil(updatedFeed.BlockAuthors())
 }
 
-func (self *TestSuite) TestBlockAuthors() {
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestBlockAuthors(t *testing.T) {
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		BlockAuthors: []string{"Frédéric Guillot"},
 	})
 	entries, err := self.client.FeedEntries(feedID, nil)
@@ -1902,8 +1911,8 @@ func (self *TestSuite) TestBlockAuthors() {
 	self.Require().Empty(entries.Entries)
 }
 
-func (self *TestSuite) TestMarkReadBlockedAuthors() {
-	feedID := self.createFeedWith(model.FeedCreationRequest{
+func (self *TestSuite) TestMarkReadBlockedAuthors(t *testing.T) {
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		BlockAuthors:  []string{"Frédéric Guillot"},
 		BlockMarkRead: true,
 	})
