@@ -77,7 +77,10 @@ func (h *handler) updateUser(w http.ResponseWriter, r *http.Request,
 		return nil, response.WrapBadRequest(lerr)
 	}
 
-	m.Patch(user)
+	if err := m.Patch(user); err != nil {
+		return nil, response.WrapBadRequest(err)
+	}
+
 	if err = h.store.UpdateUser(ctx, user); err != nil {
 		return nil, err
 	}

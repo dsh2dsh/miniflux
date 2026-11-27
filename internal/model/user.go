@@ -94,10 +94,11 @@ type UserModificationRequest struct {
 	KeepFilterEntryRules            *string  `json:"keep_filter_entry_rules"`
 	AlwaysOpenExternalLinks         *bool    `json:"always_open_external_links,omitempty"`
 	OpenExternalLinkSameTab         *bool    `json:"open_external_link_same_tab,omitempty"`
+	GoogleReaderPassword            *string  `json:"googlereader_password,omitempty"`
 }
 
 // Patch updates the User object with the modification request.
-func (u *UserModificationRequest) Patch(user *User) {
+func (u *UserModificationRequest) Patch(user *User) error {
 	if u.Username != nil {
 		user.Username = *u.Username
 	}
@@ -209,6 +210,21 @@ func (u *UserModificationRequest) Patch(user *User) {
 	if u.OpenExternalLinkSameTab != nil {
 		user.Extra.OpenExternalLinkSameTab = *u.OpenExternalLinkSameTab
 	}
+
+	if u.GoogleReaderPassword != nil {
+		i := user.Integration()
+		pw := *u.GoogleReaderPassword
+		if pw != "" {
+			hash, err := crypto.HashPassword(pw)
+			if err != nil {
+				return fmt.Errorf("model: hash google reader password: %w", err)
+			}
+			pw = hash
+		}
+		i.GoogleReaderEnabled = pw != ""
+		i.GoogleReaderPassword = pw
+	}
+	return nil
 }
 
 func (u *User) String() string {

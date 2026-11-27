@@ -162,7 +162,6 @@ func ValidateUserModification(ctx context.Context, store *storage.Storage,
 			return locale.NewLocalizedError("error.settings_invalid_domain_list")
 		}
 	}
-
 	return nil
 }
 

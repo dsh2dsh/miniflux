@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"miniflux.app/v2/internal/client"
 	"miniflux.app/v2/internal/model"
 )
@@ -181,21 +183,21 @@ func (self *TestSuite) TestGetUserByUsernameEndpointAsRegularUser(t *testing.T) 
 }
 
 func (self *TestSuite) TestUpdateUserEndpoint(t *testing.T) {
-	const js = "alert('Hello, World!');"
+	const js = `alert('Hello, World!');`
 
 	tests := []struct {
 		name    string
 		req     model.UserModificationRequest
 		wantErr bool
-		assert  func(updatedUser *model.User)
+		assert  func(t *testing.T, user *model.User)
 	}{
 		{
 			name: "default theme",
 			req: model.UserModificationRequest{
 				Theme: new("dark_serif"),
 			},
-			assert: func(updatedUser *model.User) {
-				self.Equal("dark_serif", updatedUser.Theme, "Invalid theme")
+			assert: func(t *testing.T, user *model.User) {
+				assert.Equal(t, "dark_serif", user.Theme, "Invalid theme")
 			},
 		},
 		{
@@ -203,8 +205,8 @@ func (self *TestSuite) TestUpdateUserEndpoint(t *testing.T) {
 			req: model.UserModificationRequest{
 				ExternalFontHosts: new("  fonts.example.org  "),
 			},
-			assert: func(updatedUser *model.User) {
-				self.Equal("fonts.example.org", updatedUser.ExternalFontHosts,
+			assert: func(t *testing.T, user *model.User) {
+				assert.Equal(t, "fonts.example.org", user.ExternalFontHosts,
 					"Invalid external font hosts")
 			},
 		},
@@ -220,8 +222,8 @@ func (self *TestSuite) TestUpdateUserEndpoint(t *testing.T) {
 			req: model.UserModificationRequest{
 				CustomJS: new(js),
 			},
-			assert: func(updatedUser *model.User) {
-				self.Equal(js, updatedUser.CustomJS, "Invalid custom JS")
+			assert: func(t *testing.T, user *model.User) {
+				assert.Equal(t, js, user.CustomJS, "Invalid custom JS")
 			},
 		},
 		{
@@ -236,21 +238,45 @@ func (self *TestSuite) TestUpdateUserEndpoint(t *testing.T) {
 			req: model.UserModificationRequest{
 				AlwaysOpenExternalLinks: new(true),
 			},
-			assert: func(updatedUser *model.User) {
-				self.True(updatedUser.Extra.AlwaysOpenExternalLinks)
+			assert: func(t *testing.T, user *model.User) {
+				assert.True(t, user.Extra.AlwaysOpenExternalLinks)
+			},
+		},
+		{
+			name: "enable google reader",
+			req: model.UserModificationRequest{
+				GoogleReaderPassword: new("google reader password"),
+			},
+			assert: func(t *testing.T, user *model.User) {
+				i := user.Integration()
+				assert.True(t, i.GoogleReaderEnabled, "google reader not enabled")
+				assert.NotEmpty(t, i.GoogleReaderPassword,
+					"google reader password is empty")
+			},
+		},
+		{
+			name: "disable google reader",
+			req: model.UserModificationRequest{
+				GoogleReaderPassword: new(""),
+			},
+			assert: func(t *testing.T, user *model.User) {
+				i := user.Integration()
+				assert.False(t, i.GoogleReaderEnabled, "google reader is enabled")
+				assert.Empty(t, i.GoogleReaderPassword,
+					"google reader password isn't empty")
 			},
 		},
 	}
 
 	for _, tt := range tests {
-		self.Run(tt.name, func() {
+		t.Run(tt.name, func(t *testing.T) {
 			updatedUser, err := self.client.UpdateUser(self.user.ID, &tt.req)
 			if tt.wantErr {
 				self.T().Log(err)
 				self.Require().Error(err)
 				return
 			}
-			tt.assert(updatedUser)
+			tt.assert(t, updatedUser)
 		})
 	}
 }
