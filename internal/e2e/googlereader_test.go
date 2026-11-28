@@ -682,13 +682,10 @@ func (self *TestSuite) TestGoogle_disableTag_invalid(t *testing.T) {
 			},
 			http.StatusBadRequest,
 		},
-
-		// The store refuses to remove the last category, and the handler reports it
-		// as a server error.
 		{
 			"last category",
 			[]string{googlereader.LabelStreamID("All")},
-			http.StatusInternalServerError,
+			http.StatusBadRequest,
 		},
 	}
 

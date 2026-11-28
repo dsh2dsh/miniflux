@@ -836,7 +836,9 @@ func (h *handler) disableTagHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = h.store.RemoveAndReplaceCategoriesByName(ctx, userID, titles)
-	if err != nil {
+	if errors.Is(err, storage.ErrLastCategory) {
+		response.BadRequestJSON(w, r, err)
+	} else if err != nil {
 		response.ServerErrorJSON(w, r, err)
 		return
 	}

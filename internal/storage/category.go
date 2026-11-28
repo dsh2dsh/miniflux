@@ -15,6 +15,11 @@ import (
 	"miniflux.app/v2/internal/model"
 )
 
+// ErrLastCategory is returned when removing categories would leave a user
+// without any category.
+var ErrLastCategory = errors.New(
+	"at least 1 category must remain after deletion")
+
 // AnotherCategoryExists checks if another category exists with the same title.
 func (s *Storage) AnotherCategoryExists(ctx context.Context, userID,
 	categoryID int64, title string,
@@ -237,7 +242,7 @@ func (s *Storage) RemoveCategory(ctx context.Context, userID, categoryID int64,
 
 // RemoveAndReplaceCategoriesByName deletes categories with the given titles and
 // reassigns affected feeds to the user's first remaining category. It returns
-// an error if the deletion would leave the user without any categories.
+// ErrLastCategory if the deletion would leave the user without any categories.
 func (s *Storage) RemoveAndReplaceCategoriesByName(ctx context.Context,
 	userid int64, titles []string,
 ) error {
@@ -249,7 +254,7 @@ SELECT count(*) FROM categories WHERE user_id = $1 AND title <> ALL($2)`,
 		if err != nil {
 			return fmt.Errorf("retrieve category count: %w", err)
 		} else if count < 1 {
-			return errors.New("at least 1 category must remain after deletion")
+			return ErrLastCategory
 		}
 
 		_, err = tx.Exec(ctx, `
