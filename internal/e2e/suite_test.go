@@ -28,6 +28,8 @@ type TestSuite struct {
 
 	user   *model.User
 	client *client.Client
+
+	configured bool
 }
 
 func TestEndpointSuite(t *testing.T) {
@@ -68,14 +70,18 @@ func TestEndpointSuite(t *testing.T) {
 }
 
 func (self *TestSuite) SetupTest(t *testing.T) {
+	t.Helper()
+	if self.configured {
+		return
+	}
+
 	self.user, self.client = self.makeRandomUser(t)
+	self.configured = true
 }
 
 func (self *TestSuite) makeRandomUser(t *testing.T) (*model.User,
 	*client.Client,
 ) {
-	t.Helper()
-
 	username := self.cfg.RandomUsername()
 	user, err := self.admin.CreateUser(username, self.cfg.RegularPassword, false)
 	require.NoError(t, err)
@@ -89,13 +95,26 @@ func (self *TestSuite) makeRandomUser(t *testing.T) (*model.User,
 }
 
 func (self *TestSuite) TearDownTest(t *testing.T) {
-	if self.user == nil {
+	t.Helper()
+	if !self.configured {
 		return
 	}
 
-	require.NoError(t, self.admin.DeleteUser(self.user.ID))
-	self.user = nil
-	self.client = nil
+	if self.user != nil {
+		require.NoError(t, self.admin.DeleteUser(self.user.ID))
+		self.user = nil
+		self.client = nil
+	}
+	self.configured = false
+}
+
+func (self *TestSuite) Run(t *testing.T, name string, f func(*testing.T)) {
+	t.Helper()
+	t.Run(name, func(t *testing.T) {
+		self.SetupTest(t)
+		f(t)
+		self.TearDownTest(t)
+	})
 }
 
 func (self *TestSuite) createFeed(t *testing.T) int64 {

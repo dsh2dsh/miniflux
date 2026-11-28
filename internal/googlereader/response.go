@@ -27,27 +27,27 @@ type UserInfoResponse struct {
 	UserEmail     string `json:"userEmail"`
 }
 
-type subscriptionResponse struct {
+type SubscriptionResponse struct {
 	ID         string                         `json:"id"`
 	Title      string                         `json:"title"`
-	Categories []subscriptionCategoryResponse `json:"categories"`
+	Categories []SubscriptionCategoryResponse `json:"categories"`
 	URL        string                         `json:"url"`
 	HTMLURL    string                         `json:"htmlUrl"`
 	IconURL    string                         `json:"iconUrl"`
 }
 
-type subscriptionsResponse struct {
-	Subscriptions []subscriptionResponse `json:"subscriptions"`
+type SubscriptionsResponse struct {
+	Subscriptions []SubscriptionResponse `json:"subscriptions"`
 }
 
-type quickAddResponse struct {
+type QuickAddResponse struct {
 	NumResults int64  `json:"numResults"`
 	Query      string `json:"query,omitempty"`
 	StreamID   string `json:"streamId,omitempty"`
 	StreamName string `json:"streamName,omitempty"`
 }
 
-type subscriptionCategoryResponse struct {
+type SubscriptionCategoryResponse struct {
 	ID    string `json:"id"`
 	Label string `json:"label,omitempty"`
 	Type  string `json:"type,omitempty"`
@@ -65,7 +65,7 @@ type streamIDResponse struct {
 }
 
 type tagsResponse struct {
-	Tags []subscriptionCategoryResponse `json:"tags"`
+	Tags []SubscriptionCategoryResponse `json:"tags"`
 }
 
 type streamContentItemsResponse struct {

@@ -394,7 +394,7 @@ func (h *handler) editTagHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) quickAddHandler(w http.ResponseWriter, r *http.Request,
-) (*quickAddResponse, error) {
+) (*QuickAddResponse, error) {
 	user := request.User(r)
 	clientIP := request.ClientIP(r)
 	ctx := r.Context()
@@ -425,7 +425,7 @@ func (h *handler) quickAddHandler(w http.ResponseWriter, r *http.Request,
 	}
 
 	if len(subscriptions) == 0 {
-		return &quickAddResponse{NumResults: 0}, nil
+		return &QuickAddResponse{NumResults: 0}, nil
 	}
 
 	toSubscribe := Stream{FeedStream, subscriptions[0].URL}
@@ -438,10 +438,10 @@ func (h *handler) quickAddHandler(w http.ResponseWriter, r *http.Request,
 	log.Debug("[GoogleReader] Added a new feed",
 		slog.String("feed_url", feed.FeedURL))
 
-	return &quickAddResponse{
+	return &QuickAddResponse{
 		NumResults: 1,
 		Query:      feed.FeedURL,
-		StreamID:   feedPrefix + strconv.FormatInt(feed.ID, 10),
+		StreamID:   FeedStreamID(feed.ID),
 		StreamName: feed.Title,
 	}, nil
 }
@@ -791,7 +791,7 @@ func (h *handler) streamItemContentsHandler(w http.ResponseWriter,
 				Content:   entry.Content,
 			},
 			Origin: contentItemOrigin{
-				StreamID: feedPrefix + strconv.FormatInt(entry.FeedID, 10),
+				StreamID: FeedStreamID(entry.FeedID),
 				Title:    entry.Feed.Title,
 				HTMLUrl:  entry.Feed.SiteURL,
 			},
@@ -932,14 +932,14 @@ func (h *handler) tagListHandler(w http.ResponseWriter, r *http.Request,
 		return nil, response.WrapServerError(err)
 	}
 
-	result.Tags = make([]subscriptionCategoryResponse, 0, len(categories)+1)
-	result.Tags = append(result.Tags, subscriptionCategoryResponse{
+	result.Tags = make([]SubscriptionCategoryResponse, 0, len(categories)+1)
+	result.Tags = append(result.Tags, SubscriptionCategoryResponse{
 		ID: fmt.Sprintf(userStreamPrefix, userID) + starredStreamSuffix,
 	})
 
 	labelPrefix := fmt.Sprintf(userLabelPrefix, userID)
 	for _, category := range categories {
-		result.Tags = append(result.Tags, subscriptionCategoryResponse{
+		result.Tags = append(result.Tags, SubscriptionCategoryResponse{
 			ID:    labelPrefix + category.Title,
 			Label: category.Title,
 			Type:  "folder",
@@ -950,7 +950,7 @@ func (h *handler) tagListHandler(w http.ResponseWriter, r *http.Request,
 
 func (h *handler) subscriptionListHandler(w http.ResponseWriter,
 	r *http.Request,
-) (*subscriptionsResponse, error) {
+) (*SubscriptionsResponse, error) {
 	ctx := r.Context()
 	userID := request.UserID(r)
 
@@ -968,16 +968,16 @@ func (h *handler) subscriptionListHandler(w http.ResponseWriter,
 		return nil, response.WrapServerError(err)
 	}
 
-	result := &subscriptionsResponse{
-		Subscriptions: make([]subscriptionResponse, len(feeds)),
+	result := &SubscriptionsResponse{
+		Subscriptions: make([]SubscriptionResponse, len(feeds)),
 	}
 	labelPrefix := fmt.Sprintf(userLabelPrefix, userID)
 	for i, feed := range feeds {
-		result.Subscriptions[i] = subscriptionResponse{
-			ID:    feedPrefix + strconv.FormatInt(feed.ID, 10),
+		result.Subscriptions[i] = SubscriptionResponse{
+			ID:    FeedStreamID(feed.ID),
 			Title: feed.Title,
 			URL:   feed.FeedURL,
-			Categories: []subscriptionCategoryResponse{
+			Categories: []SubscriptionCategoryResponse{
 				{
 					ID:    labelPrefix + feed.Category.Title,
 					Label: feed.Category.Title,

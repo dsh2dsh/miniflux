@@ -3,7 +3,9 @@
 package e2e
 
 import (
+	"maps"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
@@ -42,10 +44,6 @@ func (self *TestSuite) googleReader(t *testing.T) *googleReader {
 	}, login, "Unexpected ClientLogin response")
 
 	return &googleReader{self.cfg.BaseURL, login.Auth}
-}
-
-func (self *TestSuite) TestGoogle_ClientLogin_ok(t *testing.T) {
-	self.googleReader(t)
 }
 
 func (self *TestSuite) TestGoogle_ClientLogin_unauthorized(t *testing.T) {
@@ -161,4 +159,335 @@ func (self *TestSuite) TestGoogle_unimplemented(t *testing.T) {
 		"unexpected status, got %s", string(body))
 	assert.Equal(t, "[]", strings.TrimSpace(string(body)),
 		"Expected an empty list for POST")
+}
+
+func (self *TestSuite) TestGoogle_subscriptionList(t *testing.T) {
+	logged := self.googleReader(t)
+
+	category := self.createCategory(t)
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
+		CategoryID: category.ID,
+	})
+
+	var result googlereader.SubscriptionsResponse
+	logged.GetJSON(t, "/reader/api/0/subscription/list", nil, &result)
+	require.Len(t, result.Subscriptions, 1, "Expected 1 subscription")
+
+	subscription := result.Subscriptions[0]
+	subscription.IconURL = ""
+
+	expected := googlereader.SubscriptionResponse{
+		ID:    googlereader.FeedStreamID(feedID),
+		Title: self.cfg.FeedTitle,
+		Categories: []googlereader.SubscriptionCategoryResponse{
+			{
+				ID:    googlereader.UserLabelStreamID(self.user.ID, category.Title),
+				Label: category.Title,
+				Type:  "folder",
+			},
+		},
+		URL:     self.cfg.FeedURL,
+		HTMLURL: self.cfg.WebsiteURL,
+	}
+	assert.Equal(t, expected, subscription, "Unexpected subscription")
+}
+
+func (self *TestSuite) TestGoogle_quickAdd_feed(t *testing.T) {
+	logged := self.googleReader(t)
+
+	var result googlereader.QuickAddResponse
+	logged.PostJSON(t, "/reader/api/0/subscription/quickadd",
+		url.Values{
+			"quickadd": {self.cfg.FeedURL},
+		}, &result)
+
+	feeds, err := self.client.Feeds()
+	require.NoError(t, err)
+	require.Len(t, feeds, 1, "Expected 1 feed")
+
+	expected := googlereader.QuickAddResponse{
+		NumResults: 1,
+		Query:      self.cfg.FeedURL,
+		StreamID:   googlereader.FeedStreamID(feeds[0].ID),
+		StreamName: self.cfg.FeedTitle,
+	}
+	assert.Equal(t, expected, result, "unexpected quick add response")
+}
+
+func (self *TestSuite) TestGoogle_quickAdd_site(t *testing.T) {
+	logged := self.googleReader(t)
+
+	var result googlereader.QuickAddResponse
+	logged.PostJSON(t, "/reader/api/0/subscription/quickadd",
+		url.Values{
+			"quickadd": {self.cfg.WebsiteURL},
+		}, &result)
+
+	feeds, err := self.client.Feeds()
+	require.NoError(t, err)
+	require.Len(t, feeds, 1, "Expected 1 feed")
+
+	expected := googlereader.QuickAddResponse{
+		NumResults: 1,
+		Query:      self.cfg.FeedURL,
+		StreamID:   googlereader.FeedStreamID(feeds[0].ID),
+		StreamName: self.cfg.FeedTitle,
+	}
+	assert.Equal(t, expected, result, "unexpected quick add response")
+}
+
+func (self *TestSuite) TestGoogle_quickAdd_notFound(t *testing.T) {
+	logged := self.googleReader(t)
+
+	website := httptest.NewServer(http.HandlerFunc(
+		func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/" {
+				http.NotFound(w, r)
+				return
+			}
+
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write([]byte(`<!DOCTYPE html><html><head><title>No feed</title></head><body><p>Nothing to subscribe to.</p></body></html>`))
+		}))
+	t.Cleanup(website.Close)
+
+	var result googlereader.QuickAddResponse
+	logged.PostJSON(t, "/reader/api/0/subscription/quickadd",
+		url.Values{
+			"quickadd": {website.URL + "/"},
+		}, &result)
+	require.Empty(t, result, "Expected no result")
+
+	feeds, err := self.client.Feeds()
+	require.NoError(t, err)
+	assert.Empty(t, feeds, "Expected no feed")
+}
+
+func (self *TestSuite) TestGoogle_quickAdd_invalidURL(t *testing.T) {
+	logged := self.googleReader(t)
+
+	urls := [...]string{"", "/feed.xml", "example.org/feed.xml"}
+	for _, quickAdd := range urls {
+		status, body := logged.Post(t, "/reader/api/0/subscription/quickadd",
+			url.Values{"quickadd": {quickAdd}})
+		assert.Equal(t, http.StatusBadRequest, status,
+			"%q: unexpected status, got %s", quickAdd, string(body))
+	}
+}
+
+func (self *TestSuite) TestGoogle_subscriptionEdit_subscribe(t *testing.T) {
+	scenarios := []struct {
+		name     string
+		form     url.Values
+		title    string
+		category string
+	}{
+		{"without title and label", url.Values{}, self.cfg.FeedTitle, "All"},
+		{
+			"with title and new label",
+			url.Values{
+				"t": {"Custom title"},
+				"a": {googlereader.LabelStreamID("Tech")},
+			},
+			"Custom title",
+			"Tech",
+		},
+	}
+
+	for _, scenario := range scenarios {
+		self.Run(t, scenario.name, func(t *testing.T) {
+			logged := self.googleReader(t)
+			form := url.Values{
+				"ac": {"subscribe"},
+				"s":  {"feed/" + self.cfg.FeedURL},
+			}
+			maps.Copy(form, scenario.form)
+			logged.PostOK(t, "/reader/api/0/subscription/edit", form)
+
+			feeds, err := self.client.Feeds()
+			require.NoError(t, err)
+			require.Len(t, feeds, 1, "Expected 1 feed")
+			assert.Equal(t, self.cfg.FeedURL, feeds[0].FeedURL, "unexpected feed URL")
+			assert.Equal(t, scenario.title, feeds[0].Title, "unexpected feed title")
+			assert.Equal(t, scenario.category, feeds[0].Category.Title,
+				"unexpected category title")
+		})
+	}
+}
+
+func (self *TestSuite) TestGoogle_subscriptionEdit_edit(t *testing.T) {
+	scenarios := []struct {
+		name     string
+		form     url.Values
+		title    string
+		category string
+	}{
+		{"rename", url.Values{"t": {"Renamed"}}, "Renamed", "All"},
+		{
+			"move to an existing label",
+			url.Values{"a": {googlereader.LabelStreamID("My category")}},
+			self.cfg.FeedTitle,
+			"My category",
+		},
+		{
+			"move to a new label",
+			url.Values{"a": {googlereader.LabelStreamID("Tech")}},
+			self.cfg.FeedTitle,
+			"Tech",
+		},
+		{
+			"rename and move",
+			url.Values{
+				"t": {"Renamed"},
+				"a": {googlereader.LabelStreamID("My category")},
+			},
+			"Renamed",
+			"My category",
+		},
+	}
+
+	for _, scenario := range scenarios {
+		self.Run(t, scenario.name, func(t *testing.T) {
+			logged := self.googleReader(t)
+
+			feedID := self.createFeed(t)
+			category := self.createCategory(t)
+
+			form := url.Values{
+				"ac": {"edit"},
+				"s":  {googlereader.FeedStreamID(feedID)},
+			}
+			maps.Copy(form, scenario.form)
+			logged.PostOK(t, "/reader/api/0/subscription/edit", form)
+
+			feed, err := self.client.Feed(feedID)
+			require.NoError(t, err)
+			require.NotNil(t, feed)
+
+			assert.Equal(t, scenario.title, feed.Title,
+				"unexpected feed title")
+			assert.Equal(t, scenario.category, feed.Category.Title,
+				"unexpected category title")
+
+			if scenario.category == "My category" {
+				assert.Equal(t, category.ID, feed.Category.ID,
+					"Expected the existing category")
+			}
+		})
+	}
+}
+
+func (self *TestSuite) TestGoogle_subscriptionEdit_unsubscribe(t *testing.T) {
+	feedID := self.createFeed(t)
+
+	feedURL := self.makeFeedURL(t, "/releases.atom")
+	keptFeedID := self.createFeedWith(t, model.FeedCreationRequest{
+		FeedURL: feedURL.String(),
+	})
+
+	logged := self.googleReader(t)
+	logged.PostOK(t, "/reader/api/0/subscription/edit", url.Values{
+		"ac": {"unsubscribe"},
+		"s":  {googlereader.FeedStreamID(feedID)},
+	})
+
+	feeds, err := self.client.Feeds()
+	require.NoError(t, err)
+	require.Len(t, feeds, 1, "Expected 1 feed to remain")
+	assert.Equal(t, keptFeedID, feeds[0].ID, "unexpected feed ID")
+}
+
+func (self *TestSuite) TestGoogle_subscriptionEdit_invalid(t *testing.T) {
+	logged := self.googleReader(t)
+	feedID := self.createFeed(t)
+	unknownFeed := googlereader.FeedStreamID(feedID + 1_000_000)
+
+	scenarios := []struct {
+		name string
+		form url.Values
+	}{
+		{
+			"unknown action",
+			url.Values{
+				"ac": {"archive"},
+				"s":  {googlereader.FeedStreamID(feedID)},
+			},
+		},
+		{
+			"missing action",
+			url.Values{
+				"s": {googlereader.FeedStreamID(feedID)},
+				"t": {"Renamed"},
+			},
+		},
+		{
+			"missing stream",
+			url.Values{
+				"ac": {"edit"},
+				"t":  {"Renamed"},
+			},
+		},
+		{
+			"invalid stream",
+			url.Values{
+				"ac": {"edit"},
+				"s":  {"invalid"},
+				"t":  {"Renamed"},
+			},
+		},
+		{
+			"invalid label",
+			url.Values{
+				"ac": {"edit"},
+				"s":  {googlereader.FeedStreamID(feedID)},
+				"a":  {"invalid"},
+			},
+		},
+		{
+			"move to a state instead of a label",
+			url.Values{
+				"ac": {"edit"},
+				"s":  {googlereader.FeedStreamID(feedID)},
+				"a":  {googlereader.StarredStreamID()},
+			},
+		},
+		{
+			"rename an unknown feed",
+			url.Values{
+				"ac": {"edit"},
+				"s":  {unknownFeed},
+				"t":  {"Renamed"},
+			},
+		},
+		{
+			"move an unknown feed",
+			url.Values{
+				"ac": {"edit"},
+				"s":  {unknownFeed},
+				"a":  {googlereader.LabelStreamID("Tech")},
+			},
+		},
+	}
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			status, body := logged.Post(t, "/reader/api/0/subscription/edit",
+				scenario.form)
+			assert.Equal(t, http.StatusBadRequest, status,
+				"unexpected status, got %s", string(body))
+		})
+	}
+
+	feed, err := self.client.Feed(feedID)
+	require.NoError(t, err)
+	require.NotNil(t, feed)
+
+	assert.Equal(t, self.cfg.FeedTitle, feed.Title,
+		"Expected the feed title to be unchanged")
+	assert.Equal(t, "All", feed.Category.Title,
+		"Expected the category title to be unchanged")
+
+	categories, err := self.client.Categories()
+	require.NoError(t, err)
+	assert.Len(t, categories, 1, "Expected no new category")
 }

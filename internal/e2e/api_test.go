@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"miniflux.app/v2/internal/client"
 	"miniflux.app/v2/internal/model"
@@ -847,21 +848,21 @@ func (self *TestSuite) TestUpdateFeedEndpoint_CommentsURLTemplate(t *testing.T,
 
 	feedID := self.createFeed(t)
 	for _, tt := range tests {
-		self.Run(tt.name, func() {
+		t.Run(tt.name, func(t *testing.T) {
 			r := model.FeedModificationRequest{
 				CommentsURLTemplate: new(tt.commentsURL),
 			}
 
 			feed, err := self.client.UpdateFeed(feedID, &r)
 			if tt.wantErr {
-				self.T().Log(err)
-				self.Require().Error(err)
+				t.Log(err)
+				require.Error(t, err)
 				return
 			}
 
-			self.Require().NoError(err)
-			self.Require().NotNil(feed)
-			self.Equal(tt.commentsURL, feed.CommentsURLTemplateString())
+			require.NoError(t, err)
+			require.NotNil(t, feed)
+			assert.Equal(t, tt.commentsURL, feed.CommentsURLTemplateString())
 		})
 	}
 }

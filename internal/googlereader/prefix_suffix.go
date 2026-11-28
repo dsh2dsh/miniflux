@@ -3,6 +3,11 @@
 
 package googlereader
 
+import (
+	"fmt"
+	"strconv"
+)
+
 const (
 	// streamPrefix is the prefix for streams (read/starred/reading list and so on)
 	streamPrefix = "user/-/state/com.google/"
@@ -29,3 +34,15 @@ const (
 	// likeStreamSuffix is the suffix for like stream
 	likeStreamSuffix = "like"
 )
+
+func FeedStreamID(feedID int64) string {
+	return feedPrefix + strconv.FormatInt(feedID, 10)
+}
+
+func StarredStreamID() string { return streamPrefix + starredStreamSuffix }
+
+func LabelStreamID(title string) string { return labelPrefix + title }
+
+func UserLabelStreamID(userID int64, title string) string {
+	return fmt.Sprintf(userLabelPrefix, userID) + title
+}

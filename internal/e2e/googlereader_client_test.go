@@ -110,3 +110,13 @@ func (self *googleReader) decodeJSON(t *testing.T, status int, body []byte,
 	require.NoError(t, json.Unmarshal(body, result),
 		"Unable to decode %s", body)
 }
+
+func (self *googleReader) PostOK(t *testing.T, path string, form url.Values) {
+	t.Helper()
+
+	status, body := self.Post(t, path, form)
+	require.Equal(t, http.StatusOK, status,
+		"POST %s %v: expected status 200", path, form)
+	require.Equal(t, "OK", string(body),
+		`POST %s %v: expected body "OK"`, path, form)
+}
