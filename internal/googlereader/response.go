@@ -64,7 +64,7 @@ type streamIDResponse struct {
 	Continuation int       `json:"continuation,omitempty,string"`
 }
 
-type tagsResponse struct {
+type TagsResponse struct {
 	Tags []SubscriptionCategoryResponse `json:"tags"`
 }
 

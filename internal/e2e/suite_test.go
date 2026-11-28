@@ -157,9 +157,16 @@ func (self *TestSuite) checkFeedIsRead(t *testing.T, feedID int64) {
 
 func (self *TestSuite) createCategory(t *testing.T) *model.Category {
 	t.Helper()
-	category, err := self.client.CreateCategory("My category")
+	return self.createCategoryName(t, "My category")
+}
+
+func (self *TestSuite) createCategoryName(t *testing.T, title string,
+) *model.Category {
+	t.Helper()
+	category, err := self.client.CreateCategory(title)
 	require.NoError(t, err)
 	require.NotNil(t, category)
+	require.Equal(t, title, category.Title, "unexpected category title")
 	return category
 }
 

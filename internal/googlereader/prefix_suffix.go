@@ -46,3 +46,7 @@ func LabelStreamID(title string) string { return labelPrefix + title }
 func UserLabelStreamID(userID int64, title string) string {
 	return fmt.Sprintf(userLabelPrefix, userID) + title
 }
+
+func UserStarredStreamID(userID int64) string {
+	return fmt.Sprintf(userStreamPrefix, userID) + starredStreamSuffix
+}

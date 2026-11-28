@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -490,4 +491,222 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_invalid(t *testing.T) {
 	categories, err := self.client.Categories()
 	require.NoError(t, err)
 	assert.Len(t, categories, 1, "Expected no new category")
+}
+
+func (self *TestSuite) TestGoogle_tagList(t *testing.T) {
+	category := self.createCategory(t)
+
+	logged := self.googleReader(t)
+	var result googlereader.TagsResponse
+	logged.GetJSON(t, "/reader/api/0/tag/list", nil, &result)
+
+	expected := []googlereader.SubscriptionCategoryResponse{
+		{ID: googlereader.UserStarredStreamID(self.user.ID)},
+		{ID: googlereader.UserLabelStreamID(
+			self.user.ID,
+			"All",
+		), Label: "All", Type: "folder"},
+		{
+			ID:    googlereader.UserLabelStreamID(self.user.ID, category.Title),
+			Label: category.Title,
+			Type:  "folder",
+		},
+	}
+	assert.Equal(t, expected, result.Tags, "Unexpected tags")
+}
+
+func (self *TestSuite) TestGoogle_renameTag_ok(t *testing.T) {
+	scenarios := []struct {
+		name   string
+		source string
+	}{
+		{"exact title", googlereader.LabelStreamID("My category")},
+		{"title in another case", googlereader.LabelStreamID("my category")},
+	}
+
+	for _, scenario := range scenarios {
+		self.Run(t, scenario.name, func(t *testing.T) {
+			logged := self.googleReader(t)
+			category := self.createCategory(t)
+			logged.PostOK(t, "/reader/api/0/rename-tag", url.Values{
+				"s":    {scenario.source},
+				"dest": {googlereader.LabelStreamID("World")},
+			})
+
+			categories, err := self.client.Categories()
+			require.NoError(t, err)
+
+			i := slices.IndexFunc(categories, func(c *model.Category) bool {
+				return c.ID == category.ID
+			})
+			assert.NotEqual(t, -1, i,
+				"Expected category %d not found, got %+v", category.ID, categories)
+			assert.Equal(t, "World", categories[i].Title, "unexpected category title")
+		})
+	}
+}
+
+func (self *TestSuite) TestGoogle_renameTag_invalid(t *testing.T) {
+	logged := self.googleReader(t)
+	category := self.createCategory(t)
+
+	categories, err := self.client.Categories()
+	require.NoError(t, err)
+
+	scenarios := []struct {
+		name   string
+		form   url.Values
+		status int
+	}{
+		{
+			"unknown label",
+			url.Values{
+				"s":    {googlereader.LabelStreamID("Unknown")},
+				"dest": {googlereader.LabelStreamID("World")},
+			},
+			http.StatusNotFound,
+		},
+		{
+			"invalid source",
+			url.Values{
+				"s":    {"invalid"},
+				"dest": {googlereader.LabelStreamID("World")},
+			},
+			http.StatusBadRequest,
+		},
+		{
+			"source is not a label",
+			url.Values{
+				"s":    {googlereader.FeedStreamID(1)},
+				"dest": {googlereader.LabelStreamID("World")},
+			},
+			http.StatusBadRequest,
+		},
+		{
+			"missing destination",
+			url.Values{"s": {googlereader.LabelStreamID(category.Title)}},
+			http.StatusBadRequest,
+		},
+		{
+			"destination is not a label",
+			url.Values{
+				"s":    {googlereader.LabelStreamID(category.Title)},
+				"dest": {googlereader.StarredStreamID()},
+			},
+			http.StatusBadRequest,
+		},
+		{
+			"empty destination",
+			url.Values{
+				"s":    {googlereader.LabelStreamID(category.Title)},
+				"dest": {googlereader.LabelStreamID("")},
+			},
+			http.StatusBadRequest,
+		},
+		{
+			"existing destination",
+			url.Values{
+				"s":    {googlereader.LabelStreamID(category.Title)},
+				"dest": {googlereader.LabelStreamID("All")},
+			},
+			http.StatusBadRequest,
+		},
+	}
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			status, body := logged.Post(t, "/reader/api/0/rename-tag", scenario.form)
+			assert.Equal(t, scenario.status, status,
+				"unexpected status, got %s", string(body))
+		})
+	}
+
+	got, err := self.client.Categories()
+	require.NoError(t, err)
+	assert.Equal(t, categories, got, "Expected the categories to be unchanged")
+}
+
+func (self *TestSuite) TestGoogle_disableTag_ok(t *testing.T) {
+	category := self.createCategory(t)
+	tech := self.createCategoryName(t, "Tech")
+	self.createCategoryName(t, "World")
+
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
+		FeedURL:    self.cfg.FeedURL,
+		CategoryID: category.ID,
+	})
+
+	categories, err := self.client.Categories()
+	require.NoError(t, err)
+	categories = slices.DeleteFunc(categories, func(c *model.Category) bool {
+		return c.ID == category.ID || c.ID == tech.ID
+	})
+
+	logged := self.googleReader(t)
+	logged.PostOK(t, "/reader/api/0/disable-tag", url.Values{
+		"s": {
+			googlereader.LabelStreamID(category.Title),
+			googlereader.LabelStreamID(tech.Title),
+		},
+	})
+
+	got, err := self.client.Categories()
+	require.NoError(t, err)
+	assert.Equal(t, categories, got,
+		"Expected the remaining categories to be All and World")
+
+	feed, err := self.client.Feed(feedID)
+	require.NoError(t, err)
+	require.NotNil(t, feed)
+	assert.Equal(t, "All", feed.Category.Title,
+		`Expected the feed to move to "All"`)
+}
+
+func (self *TestSuite) TestGoogle_disableTag_invalid(t *testing.T) {
+	scenarios := []struct {
+		name    string
+		streams []string
+		status  int
+	}{
+		{"invalid stream", []string{"invalid"}, http.StatusBadRequest},
+		{
+			"not a label",
+			[]string{googlereader.FeedStreamID(1)},
+			http.StatusBadRequest,
+		},
+		{
+			"a label and a state",
+			[]string{
+				googlereader.LabelStreamID("All"),
+				googlereader.StarredStreamID(),
+			},
+			http.StatusBadRequest,
+		},
+
+		// The store refuses to remove the last category, and the handler reports it
+		// as a server error.
+		{
+			"last category",
+			[]string{googlereader.LabelStreamID("All")},
+			http.StatusInternalServerError,
+		},
+	}
+
+	logged := self.googleReader(t)
+
+	categories, err := self.client.Categories()
+	require.NoError(t, err)
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			status, body := logged.Post(t, "/reader/api/0/disable-tag",
+				url.Values{"s": scenario.streams})
+			assert.Equal(t, scenario.status, status,
+				"unexpected status, got %s", string(body))
+		})
+	}
+
+	got, err := self.client.Categories()
+	require.NoError(t, err)
+	assert.Equal(t, categories, got, "Expected the categories to be unchanged")
 }

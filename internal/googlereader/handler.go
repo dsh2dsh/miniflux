@@ -913,7 +913,7 @@ func (h *handler) renameTagHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) tagListHandler(w http.ResponseWriter, r *http.Request,
-) (*tagsResponse, error) {
+) (*TagsResponse, error) {
 	ctx := r.Context()
 	userID := request.UserID(r)
 
@@ -926,7 +926,7 @@ func (h *handler) tagListHandler(w http.ResponseWriter, r *http.Request,
 		return nil, response.WrapBadRequest(err)
 	}
 
-	result := &tagsResponse{}
+	result := &TagsResponse{}
 	categories, err := h.store.Categories(ctx, userID)
 	if err != nil {
 		return nil, response.WrapServerError(err)
@@ -934,7 +934,7 @@ func (h *handler) tagListHandler(w http.ResponseWriter, r *http.Request,
 
 	result.Tags = make([]SubscriptionCategoryResponse, 0, len(categories)+1)
 	result.Tags = append(result.Tags, SubscriptionCategoryResponse{
-		ID: fmt.Sprintf(userStreamPrefix, userID) + starredStreamSuffix,
+		ID: UserStarredStreamID(userID),
 	})
 
 	labelPrefix := fmt.Sprintf(userLabelPrefix, userID)
