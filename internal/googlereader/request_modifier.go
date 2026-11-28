@@ -59,7 +59,7 @@ func (r RequestModifiers) String() string {
 func parseStreamFilterFromRequest(r *http.Request, u *model.User,
 ) (RequestModifiers, error) {
 	userID := u.ID
-	result := RequestModifiers{SortDirection: u.EntryDirection, UserID: userID}
+	result := RequestModifiers{SortDirection: "desc", UserID: userID}
 
 	switch r.URL.Query().Get(paramStreamOrder) {
 	case "d":
