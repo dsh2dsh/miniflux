@@ -466,6 +466,7 @@ func getOrCreateCategory(ctx context.Context, streamCategory Stream,
 		} else if category == nil {
 			return nil, errCategoryNotFound
 		}
+		return category, nil
 	}
 
 	category, err := store.CategoryByTitle(ctx, userID, streamCategory.ID)
