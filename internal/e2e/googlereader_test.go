@@ -886,6 +886,14 @@ func (self *TestSuite) TestGoogle_streamItemsIDs_invalid(t *testing.T) {
 	}{
 		{"missing stream", url.Values{}},
 		{"invalid stream", url.Values{"s": {"invalid"}}},
+		{"invalid feed ID", url.Values{"s": {"feed/invalid"}}},
+		{
+			"invalid exclusion",
+			url.Values{
+				"s":  {googlereader.ReadingListStreamID()},
+				"xt": {"invalid"},
+			},
+		},
 		{
 			"two streams",
 			url.Values{
@@ -895,6 +903,8 @@ func (self *TestSuite) TestGoogle_streamItemsIDs_invalid(t *testing.T) {
 				},
 			},
 		},
+
+		// Label streams are not supported.
 		{"label stream", url.Values{"s": {googlereader.LabelStreamID("All")}}},
 	}
 
@@ -905,7 +915,7 @@ func (self *TestSuite) TestGoogle_streamItemsIDs_invalid(t *testing.T) {
 			query := url.Values{"output": {"json"}}
 			maps.Copy(query, scenario.query)
 			status, body := logged.Get(t, "/reader/api/0/stream/items/ids", query)
-			assert.Equal(t, http.StatusInternalServerError, status,
+			assert.Equal(t, http.StatusBadRequest, status,
 				"unexpected status, got %s", string(body))
 		})
 	}
@@ -1014,18 +1024,21 @@ func (self *TestSuite) TestGoogle_streamItemsContents_ok(t *testing.T) {
 func (self *TestSuite) TestGoogle_streamItemsContents_invalid(t *testing.T) {
 	scenarios := []struct {
 		name    string
+		query   string
 		itemIDs []string
 	}{
-		{"missing item ID", nil},
-		{"invalid item ID", []string{"invalid"}},
-		{"zero long form item ID", []string{googlereader.LongItemID(0)}},
+		{"missing item ID", "", nil},
+		{"invalid item ID", "", []string{"invalid"}},
+		{"zero long form item ID", "", []string{googlereader.LongItemID(0)}},
+		{"invalid exclusion", "?xt=invalid", []string{"1"}},
 	}
 
 	logged := self.googleReader(t)
 
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
-			status, body := logged.Post(t, "/reader/api/0/stream/items/contents",
+			status, body := logged.Post(t,
+				"/reader/api/0/stream/items/contents"+scenario.query,
 				url.Values{
 					"output": {"json"},
 					"i":      scenario.itemIDs,
@@ -1244,31 +1257,26 @@ func (self *TestSuite) TestGoogle_editTag_invalid(t *testing.T) {
 	itemID := googlereader.LongItemID(entries[0].ID)
 
 	scenarios := []struct {
-		name           string
-		form           url.Values
-		expectedStatus int
+		name string
+		form url.Values
 	}{
 		{
 			"missing item ID",
 			url.Values{"a": {googlereader.ReadStreamID()}},
-			http.StatusBadRequest,
 		},
 		{
 			"invalid item ID",
 			url.Values{"i": {"invalid"}, "a": {googlereader.ReadStreamID()}},
-			http.StatusBadRequest,
 		},
 		// The handler reports invalid tags as server errors.
-		{"no tags", url.Values{"i": {itemID}}, http.StatusInternalServerError},
+		{"no tags", url.Values{"i": {itemID}}},
 		{
 			"invalid tag",
 			url.Values{"i": {itemID}, "a": {"invalid"}},
-			http.StatusInternalServerError,
 		},
 		{
 			"label tag",
 			url.Values{"i": {itemID}, "a": {googlereader.LabelStreamID("All")}},
-			http.StatusInternalServerError,
 		},
 		{
 			"add and remove read",
@@ -1277,7 +1285,6 @@ func (self *TestSuite) TestGoogle_editTag_invalid(t *testing.T) {
 				"a": {googlereader.ReadStreamID()},
 				"r": {googlereader.ReadStreamID()},
 			},
-			http.StatusInternalServerError,
 		},
 		{
 			"add read then kept-unread",
@@ -1288,7 +1295,6 @@ func (self *TestSuite) TestGoogle_editTag_invalid(t *testing.T) {
 					googlereader.KeptUnreadStreamID(),
 				},
 			},
-			http.StatusInternalServerError,
 		},
 		{
 			"add kept-unread then read",
@@ -1299,7 +1305,6 @@ func (self *TestSuite) TestGoogle_editTag_invalid(t *testing.T) {
 					googlereader.ReadStreamID(),
 				},
 			},
-			http.StatusInternalServerError,
 		},
 		{
 			"add and remove kept-unread",
@@ -1308,7 +1313,6 @@ func (self *TestSuite) TestGoogle_editTag_invalid(t *testing.T) {
 				"a": {googlereader.KeptUnreadStreamID()},
 				"r": {googlereader.KeptUnreadStreamID()},
 			},
-			http.StatusInternalServerError,
 		},
 		{
 			"add and remove starred",
@@ -1317,7 +1321,6 @@ func (self *TestSuite) TestGoogle_editTag_invalid(t *testing.T) {
 				"a": {googlereader.StarredStreamID()},
 				"r": {googlereader.StarredStreamID()},
 			},
-			http.StatusInternalServerError,
 		},
 	}
 
@@ -1326,7 +1329,7 @@ func (self *TestSuite) TestGoogle_editTag_invalid(t *testing.T) {
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
 			status, body := logged.Post(t, "/reader/api/0/edit-tag", scenario.form)
-			assert.Equal(t, scenario.expectedStatus, status,
+			assert.Equal(t, http.StatusBadRequest, status,
 				"unexpected status, got %s", string(body))
 		})
 	}

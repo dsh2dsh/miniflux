@@ -276,25 +276,25 @@ func (h *handler) editTagHandler(w http.ResponseWriter, r *http.Request) {
 
 	addTags, err := getStreams(r.PostForm[paramTagsAdd], user.ID)
 	if err != nil {
-		response.ServerErrorJSON(w, r, err)
+		response.BadRequestJSON(w, r, err)
 		return
 	}
 
 	removeTags, err := getStreams(r.PostForm[paramTagsRemove], user.ID)
 	if err != nil {
-		response.ServerErrorJSON(w, r, err)
+		response.BadRequestJSON(w, r, err)
 		return
 	}
 
 	if len(addTags) == 0 && len(removeTags) == 0 {
-		response.ServerErrorJSON(w, r, errors.New(
+		response.BadRequestJSON(w, r, errors.New(
 			"googlreader: add or/and remove tags should be supplied"))
 		return
 	}
 
 	tags, err := checkAndSimplifyTags(addTags, removeTags)
 	if err != nil {
-		response.ServerErrorJSON(w, r, err)
+		response.BadRequestJSON(w, r, err)
 		return
 	}
 
@@ -704,7 +704,7 @@ func (h *handler) streamItemContentsHandler(w http.ResponseWriter,
 
 	modifiers, err := parseStreamFilterFromRequest(r, user)
 	if err != nil {
-		return nil, response.WrapServerError(err)
+		return nil, response.WrapBadRequest(err)
 	}
 
 	log.Debug("[GoogleReader] Request Modifiers",
@@ -1044,13 +1044,13 @@ func (h *handler) streamItemIDsHandler(w http.ResponseWriter, r *http.Request,
 
 	modifiers, err := parseStreamFilterFromRequest(r, user)
 	if err != nil {
-		return nil, response.WrapServerError(err)
+		return nil, response.WrapBadRequest(err)
 	}
 	log.Debug("[GoogleReader] Request Modifiers",
 		slog.Any("modifiers", modifiers))
 
 	if len(modifiers.Streams) != 1 {
-		return nil, response.WrapServerError(errors.New(
+		return nil, response.WrapBadRequest(errors.New(
 			"googlereader: only one stream type expected"))
 	}
 
@@ -1068,7 +1068,7 @@ func (h *handler) streamItemIDsHandler(w http.ResponseWriter, r *http.Request,
 
 	log.Warn("[GoogleReader] Unknown Stream",
 		slog.Any("stream_type", modifiers.Streams[0].Type))
-	return nil, response.WrapServerError(fmt.Errorf(
+	return nil, response.WrapBadRequest(fmt.Errorf(
 		"googlereader: unknown stream type %s", modifiers.Streams[0].Type))
 }
 
@@ -1177,7 +1177,7 @@ func (h *handler) handleFeedStreamHandler(r *http.Request, rm RequestModifiers,
 ) (*StreamIDResponse, error) {
 	id, err := strconv.ParseInt(rm.Streams[0].ID, 10, 64)
 	if err != nil {
-		return nil, response.WrapServerError(err)
+		return nil, response.WrapBadRequest(err)
 	}
 
 	builder := h.store.NewEntryQueryBuilder(rm.UserID).
