@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"miniflux.app/v2/internal/client"
 	"miniflux.app/v2/internal/googlereader"
 	"miniflux.app/v2/internal/model"
 )
@@ -706,4 +708,356 @@ func (self *TestSuite) TestGoogle_disableTag_invalid(t *testing.T) {
 	got, err := self.client.Categories()
 	require.NoError(t, err)
 	assert.Equal(t, categories, got, "Expected the categories to be unchanged")
+}
+
+func (self *TestSuite) TestGoogle_streamItemsIDs_ok(t *testing.T) {
+	feedID := self.createFeed(t)
+	result, err := self.client.FeedEntries(feedID, &client.Filter{
+		Order:     "published_at",
+		Direction: "desc",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+
+	entries := result.Entries
+	require.Greater(t, len(entries), 3, "expected more feed entries")
+	first, last := entries[0], entries[len(entries)-1]
+	ids := entries.IDs()
+	stringIDs := entries.StringIDs()
+
+	revIDs := slices.Clone(stringIDs)
+	slices.Reverse(revIDs)
+
+	t.Logf("Mark entry ID %d as read", ids[0])
+	require.NoError(t,
+		self.client.UpdateEntries([]int64{ids[0]}, model.EntryStatusRead))
+
+	t.Logf("Mark entry ID %d as starred", ids[2])
+	require.NoError(t,
+		self.client.UpdateEntriesStarred([]int64{ids[2]}, true))
+
+	scenarios := []struct {
+		name  string
+		query url.Values
+		// expected lists the entries in the order of the response, unless unordered is set:
+		// the entries of both feeds are published at the same times.
+		expected  []string
+		unordered bool
+	}{
+		{
+			"feed newest first",
+			url.Values{"s": {googlereader.FeedStreamID(feedID)}},
+			stringIDs,
+			false,
+		},
+		{
+			"feed oldest first",
+			url.Values{
+				"s": {googlereader.FeedStreamID(feedID)},
+				"r": {"o"},
+			},
+			revIDs,
+			false,
+		},
+		{
+			"feed without read items",
+			url.Values{
+				"s":  {googlereader.FeedStreamID(feedID)},
+				"xt": {googlereader.ReadStreamID()},
+			},
+			stringIDs[1:],
+			false,
+		},
+		{
+			"reading list",
+			url.Values{
+				"s": {googlereader.ReadingListStreamID()},
+			},
+			stringIDs,
+			true,
+		},
+		{
+			"reading list without read items",
+			url.Values{
+				"s":  {googlereader.ReadingListStreamID()},
+				"xt": {googlereader.ReadStreamID()},
+			},
+			stringIDs[1:],
+			true,
+		},
+		{
+			"reading list published between",
+			url.Values{
+				"s":  {googlereader.ReadingListStreamID()},
+				"ot": {strconv.FormatInt(last.Date.Unix(), 10)},
+				"nt": {strconv.FormatInt(first.Date.Unix(), 10)},
+			},
+			stringIDs[1 : len(stringIDs)-1],
+			true,
+		},
+		{
+			"starred",
+			url.Values{"s": {googlereader.StarredStreamID()}},
+			[]string{stringIDs[2]},
+			false,
+		},
+		{
+			"starred with the user ID",
+			url.Values{
+				"s": {googlereader.UserStarredStreamID(self.user.ID)},
+			},
+			[]string{stringIDs[2]},
+			false,
+		},
+		{
+			"read",
+			url.Values{"s": {googlereader.ReadStreamID()}},
+			[]string{stringIDs[0]},
+			false,
+		},
+	}
+
+	logged := self.googleReader(t)
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			var result googlereader.StreamIDResponse
+			logged.GetJSON(t, "/reader/api/0/stream/items/ids", scenario.query,
+				&result)
+
+			gotIDs := result.IDs()
+			expected := scenario.expected
+			if scenario.unordered {
+				slices.Sort(gotIDs)
+				expected = slices.Clone(expected)
+				slices.Sort(expected)
+			}
+
+			assert.Equal(t, expected, gotIDs, "Unexpected item IDs")
+			assert.Zero(t, result.Continuation, "Expected no continuation")
+		})
+	}
+}
+
+func (self *TestSuite) TestGoogle_streamItemsIDs_pagination(t *testing.T) {
+	feedID := self.createFeed(t)
+	result, err := self.client.FeedEntries(feedID, &client.Filter{
+		Order:     "published_at",
+		Direction: "asc",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+
+	entries := result.Entries
+	require.Greater(t, len(entries), 3, "expected more feed entries")
+	stringIDs := entries.StringIDs()
+
+	logged := self.googleReader(t)
+
+	var first googlereader.StreamIDResponse
+	logged.GetJSON(t, "/reader/api/0/stream/items/ids",
+		url.Values{
+			"s": {googlereader.FeedStreamID(feedID)},
+			"r": {"o"},
+			"n": {"2"},
+		}, &first)
+	assert.Equal(t, stringIDs[:2], first.IDs(), "Unexpected first page")
+	assert.Equal(t, 2, first.Continuation, "unexpected the continuation")
+
+	var last googlereader.StreamIDResponse
+	logged.GetJSON(t, "/reader/api/0/stream/items/ids",
+		url.Values{
+			"s": {googlereader.FeedStreamID(feedID)},
+			"r": {"o"},
+			"c": {strconv.FormatInt(int64(len(entries)-1), 10)},
+			"n": {"2"},
+		}, &last)
+	assert.Equal(t, stringIDs[len(entries)-1:len(entries)], last.IDs(),
+		"Unexpected last page")
+	assert.Zero(t, last.Continuation, "Expected no continuation on the last page")
+}
+
+func (self *TestSuite) TestGoogle_streamItemsIDs_invalid(t *testing.T) {
+	// The handler reports these requests as server errors, and does not support
+	// label streams.
+	scenarios := []struct {
+		name  string
+		query url.Values
+	}{
+		{"missing stream", url.Values{}},
+		{"invalid stream", url.Values{"s": {"invalid"}}},
+		{
+			"two streams",
+			url.Values{
+				"s": {
+					googlereader.ReadingListStreamID(),
+					googlereader.StarredStreamID(),
+				},
+			},
+		},
+		{"label stream", url.Values{"s": {googlereader.LabelStreamID("All")}}},
+	}
+
+	logged := self.googleReader(t)
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			query := url.Values{"output": {"json"}}
+			maps.Copy(query, scenario.query)
+			status, body := logged.Get(t, "/reader/api/0/stream/items/ids", query)
+			assert.Equal(t, http.StatusInternalServerError, status,
+				"unexpected status, got %s", string(body))
+		})
+	}
+}
+
+func (self *TestSuite) TestGoogle_streamItemsContents_ok(t *testing.T) {
+	category := self.createCategoryName(t, "News")
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
+		FeedURL:    self.cfg.FeedURL,
+		CategoryID: category.ID,
+	})
+
+	result, err := self.client.FeedEntries(feedID, &client.Filter{
+		Order:     "published_at",
+		Direction: "desc",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+
+	entries := result.Entries
+	require.GreaterOrEqual(t, len(entries), 3, "expected more feed entries")
+	ids := entries.IDs()
+	stringIDs := entries.StringIDs()
+
+	t.Logf("Mark entry ID %d as read", ids[0])
+	require.NoError(t,
+		self.client.UpdateEntries([]int64{ids[0]}, model.EntryStatusRead))
+
+	t.Logf("Mark entry ID %d as starred", ids[1])
+	require.NoError(t,
+		self.client.UpdateEntriesStarred([]int64{ids[1]}, true))
+
+	// Clients send item IDs in decimal, in the long form, or as 16 hexadecimal
+	// digits.
+	var stream googlereader.StreamContentItemsResponse
+	logged := self.googleReader(t)
+	logged.PostJSON(t, "/reader/api/0/stream/items/contents",
+		url.Values{
+			"i": slices.Concat(
+				[]string{strconv.FormatInt(ids[0], 10)},
+				[]string{googlereader.LongItemID(ids[1])},
+				[]string{fmt.Sprintf("%016x", ids[2])},
+				stringIDs[3:len(entries)],
+			),
+		}, &stream)
+	require.Equal(t, googlereader.ReadingListStreamID(), stream.ID,
+		"Unexpected stream")
+	require.Equal(t, self.user.Username, stream.Author, "Unexpected stream")
+	require.Len(t, stream.Items, len(entries), "unexpected num of stream items")
+
+	categories := []string{
+		googlereader.UserReadingListStreamID(self.user.ID),
+		googlereader.UserLabelStreamID(self.user.ID, category.Title),
+	}
+
+	expected := make([]googlereader.ContentItem, len(entries))
+	for i, entry := range entries {
+		expected[i] = googlereader.ContentItem{
+			ID:            googlereader.LongItemID(entry.ID),
+			Categories:    categories,
+			Title:         entry.Title,
+			CrawlTimeMsec: strconv.FormatInt(entry.CreatedAt.UnixMilli(), 10),
+			TimestampUsec: strconv.FormatInt(entry.Date.UnixMicro(), 10),
+			Published:     entry.Date.Unix(),
+			Updated:       entry.ChangedAt.Unix(),
+			Author:        entry.Author,
+			Alternate: []googlereader.ContentHREFType{
+				{HREF: entry.URL, Type: "text/html"},
+			},
+			Content: googlereader.ContentItemContent{
+				Direction: "ltr",
+				Content:   entry.Content,
+			},
+			Summary: googlereader.ContentItemContent{
+				Direction: "ltr",
+				Content:   entry.Content,
+			},
+			Origin: googlereader.ContentItemOrigin{
+				StreamID: googlereader.FeedStreamID(feedID),
+				Title:    self.cfg.FeedTitle,
+				HTMLUrl:  self.cfg.WebsiteURL,
+			},
+			Enclosure: []googlereader.ContentItemEnclosure{},
+			Canonical: []googlereader.ContentHREF{{HREF: entry.URL}},
+		}
+
+		for _, enc := range entry.Enclosures() {
+			expected[i].Enclosure = append(expected[i].Enclosure,
+				googlereader.ContentItemEnclosure{
+					URL:  enc.URL,
+					Type: enc.MimeType,
+				})
+		}
+	}
+
+	expected[0].Categories = append(slices.Clone(categories),
+		googlereader.UserReadStreamID(self.user.ID))
+	expected[1].Categories = append(slices.Clone(categories),
+		googlereader.UserStarredStreamID(self.user.ID))
+
+	for i := range expected {
+		require.Equal(t, expected[i], stream.Items[i], "Unexpected item %d", i)
+	}
+}
+
+func (self *TestSuite) TestGoogle_streamItemsContents_invalid(t *testing.T) {
+	scenarios := []struct {
+		name    string
+		itemIDs []string
+	}{
+		{"missing item ID", nil},
+		{"invalid item ID", []string{"invalid"}},
+		{"zero long form item ID", []string{googlereader.LongItemID(0)}},
+	}
+
+	logged := self.googleReader(t)
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			status, body := logged.Post(t, "/reader/api/0/stream/items/contents",
+				url.Values{
+					"output": {"json"},
+					"i":      scenario.itemIDs,
+				})
+			assert.Equal(t, http.StatusBadRequest, status,
+				"unexpected status, got %s", string(body))
+		})
+	}
+}
+
+func (self *TestSuite) TestGoogle_output_notJSON(t *testing.T) {
+	logged := self.googleReader(t)
+
+	for _, output := range [...]string{"", "xml"} {
+		paths := [...]string{"tag/list", "subscription/list", "stream/items/ids"}
+		for _, s := range paths {
+			path := "/reader/api/0/" + s
+			status, body := logged.Get(t, path, url.Values{
+				"output": {output},
+				"s":      {googlereader.ReadingListStreamID()},
+			})
+			assert.Equal(t, http.StatusBadRequest, status,
+				"%s as %q: unexpected status, got %s", path, output, string(body))
+		}
+
+		path := "/reader/api/0/stream/items/contents"
+		status, body := logged.Post(t, "/reader/api/0/stream/items/contents",
+			url.Values{
+				"output": {output},
+				"i":      {"1"},
+			})
+		assert.Equal(t, http.StatusBadRequest, status,
+			"%s as %q: unexpected status, got %s", path, output, string(body))
+	}
 }

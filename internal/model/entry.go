@@ -9,6 +9,7 @@ import (
 	"iter"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"text/template"
 	"time"
@@ -349,6 +350,30 @@ func (self Entries) ByHash() map[string]*Entry {
 		entries[e.Hash] = e
 	}
 	return entries
+}
+
+func (self Entries) IDs() []int64 {
+	if len(self) == 0 {
+		return nil
+	}
+
+	ids := make([]int64, len(self))
+	for i, e := range self {
+		ids[i] = e.ID
+	}
+	return ids
+}
+
+func (self Entries) StringIDs() []string {
+	if len(self) == 0 {
+		return nil
+	}
+
+	ids := make([]string, len(self))
+	for i, e := range self {
+		ids[i] = strconv.FormatInt(e.ID, 10)
+	}
+	return ids
 }
 
 // EntriesStatusUpdateRequest represents a request to change entries status.

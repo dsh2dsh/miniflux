@@ -53,32 +53,44 @@ type SubscriptionCategoryResponse struct {
 	Type  string `json:"type,omitempty"`
 }
 
-type itemRef struct {
+type ItemRef struct {
 	ID              string `json:"id"`
 	DirectStreamIDs string `json:"directStreamIds,omitempty"`
 	TimestampUsec   string `json:"timestampUsec,omitempty"`
 }
 
-type streamIDResponse struct {
-	ItemRefs     []itemRef `json:"itemRefs"`
+type StreamIDResponse struct {
+	ItemRefs     []ItemRef `json:"itemRefs"`
 	Continuation int       `json:"continuation,omitempty,string"`
+}
+
+func (self *StreamIDResponse) IDs() []string {
+	if len(self.ItemRefs) == 0 {
+		return nil
+	}
+
+	ids := make([]string, len(self.ItemRefs))
+	for i, item := range self.ItemRefs {
+		ids[i] = item.ID
+	}
+	return ids
 }
 
 type TagsResponse struct {
 	Tags []SubscriptionCategoryResponse `json:"tags"`
 }
 
-type streamContentItemsResponse struct {
+type StreamContentItemsResponse struct {
 	Direction string        `json:"direction"`
 	ID        string        `json:"id"`
 	Title     string        `json:"title"`
-	Self      []contentHREF `json:"self"`
+	Self      []ContentHREF `json:"self"`
 	Updated   int64         `json:"updated"`
-	Items     []contentItem `json:"items"`
+	Items     []ContentItem `json:"items"`
 	Author    string        `json:"author"`
 }
 
-type contentItem struct {
+type ContentItem struct {
 	ID            string                 `json:"id"`
 	Categories    []string               `json:"categories"`
 	Title         string                 `json:"title"`
@@ -87,33 +99,33 @@ type contentItem struct {
 	Published     int64                  `json:"published"`
 	Updated       int64                  `json:"updated"`
 	Author        string                 `json:"author"`
-	Alternate     []contentHREFType      `json:"alternate"`
-	Summary       contentItemContent     `json:"summary"`
-	Content       contentItemContent     `json:"content"`
-	Origin        contentItemOrigin      `json:"origin"`
-	Enclosure     []contentItemEnclosure `json:"enclosure"`
-	Canonical     []contentHREF          `json:"canonical"`
+	Alternate     []ContentHREFType      `json:"alternate"`
+	Summary       ContentItemContent     `json:"summary"`
+	Content       ContentItemContent     `json:"content"`
+	Origin        ContentItemOrigin      `json:"origin"`
+	Enclosure     []ContentItemEnclosure `json:"enclosure"`
+	Canonical     []ContentHREF          `json:"canonical"`
 }
 
-type contentHREFType struct {
+type ContentHREFType struct {
 	HREF string `json:"href"`
 	Type string `json:"type"`
 }
 
-type contentHREF struct {
+type ContentHREF struct {
 	HREF string `json:"href"`
 }
 
-type contentItemEnclosure struct {
+type ContentItemEnclosure struct {
 	URL  string `json:"url"`
 	Type string `json:"type"`
 }
-type contentItemContent struct {
+type ContentItemContent struct {
 	Direction string `json:"direction"`
 	Content   string `json:"content"`
 }
 
-type contentItemOrigin struct {
+type ContentItemOrigin struct {
 	StreamID string `json:"streamId"`
 	Title    string `json:"title"`
 	HTMLUrl  string `json:"htmlUrl"`

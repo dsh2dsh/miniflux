@@ -50,3 +50,17 @@ func UserLabelStreamID(userID int64, title string) string {
 func UserStarredStreamID(userID int64) string {
 	return fmt.Sprintf(userStreamPrefix, userID) + starredStreamSuffix
 }
+
+func ReadingListStreamID() string {
+	return streamPrefix + readingListStreamSuffix
+}
+
+func ReadStreamID() string { return streamPrefix + readStreamSuffix }
+
+func UserReadingListStreamID(userID int64) string {
+	return fmt.Sprintf(userStreamPrefix, userID) + readingListStreamSuffix
+}
+
+func UserReadStreamID(userID int64) string {
+	return fmt.Sprintf(userStreamPrefix, userID) + readStreamSuffix
+}

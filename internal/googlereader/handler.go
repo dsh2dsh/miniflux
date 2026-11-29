@@ -684,7 +684,7 @@ func (h *handler) editSubscriptionHandler(w http.ResponseWriter,
 
 func (h *handler) streamItemContentsHandler(w http.ResponseWriter,
 	r *http.Request,
-) (*streamContentItemsResponse, error) {
+) (*StreamContentItemsResponse, error) {
 	user := request.User(r)
 	ctx := r.Context()
 	log := logging.FromContext(ctx).With(
@@ -728,12 +728,12 @@ func (h *handler) streamItemContentsHandler(w http.ResponseWriter,
 		return nil, response.WrapServerError(err)
 	}
 
-	result := &streamContentItemsResponse{
+	result := &StreamContentItemsResponse{
 		Direction: "ltr",
 		ID:        "user/-/state/com.google/reading-list",
 		Title:     "Reading List",
 		Updated:   time.Now().Unix(),
-		Self: []contentHREF{
+		Self: []ContentHREF{
 			{HREF: config.RootURL() + route.Path(h.router, "StreamItemsContents")},
 		},
 		Author: user.Username,
@@ -745,11 +745,11 @@ func (h *handler) streamItemContentsHandler(w http.ResponseWriter,
 	userStarred := streamPrefix + starredStreamSuffix
 
 	labelPrefix := fmt.Sprintf(userLabelPrefix, user.ID)
-	items := make([]contentItem, len(entries))
+	items := make([]ContentItem, len(entries))
 	for i, entry := range entries {
-		enclosures := make([]contentItemEnclosure, len(entry.Enclosures()))
+		enclosures := make([]ContentItemEnclosure, len(entry.Enclosures()))
 		for j, enclosure := range entry.Enclosures() {
-			enclosures[j] = contentItemEnclosure{
+			enclosures[j] = ContentItemEnclosure{
 				URL:  enclosure.URL,
 				Type: enclosure.MimeType,
 			}
@@ -771,8 +771,8 @@ func (h *handler) streamItemContentsHandler(w http.ResponseWriter,
 			h.router, entry.Content)
 		mediaproxy.ProxifyEnclosures(h.router, entry.Enclosures())
 
-		items[i] = contentItem{
-			ID:            convertEntryIDToLongFormItemID(entry.ID),
+		items[i] = ContentItem{
+			ID:            LongItemID(entry.ID),
 			Title:         entry.Title,
 			Author:        entry.Author,
 			TimestampUsec: strconv.FormatInt(entry.Date.UnixMicro(), 10),
@@ -780,17 +780,17 @@ func (h *handler) streamItemContentsHandler(w http.ResponseWriter,
 			Published:     entry.Date.Unix(),
 			Updated:       entry.ChangedAt.Unix(),
 			Categories:    categories,
-			Canonical:     []contentHREF{{HREF: entry.URL}},
-			Alternate:     []contentHREFType{{HREF: entry.URL, Type: "text/html"}},
-			Content: contentItemContent{
+			Canonical:     []ContentHREF{{HREF: entry.URL}},
+			Alternate:     []ContentHREFType{{HREF: entry.URL, Type: "text/html"}},
+			Content: ContentItemContent{
 				Direction: "ltr",
 				Content:   entry.Content,
 			},
-			Summary: contentItemContent{
+			Summary: ContentItemContent{
 				Direction: "ltr",
 				Content:   entry.Content,
 			},
-			Origin: contentItemOrigin{
+			Origin: ContentItemOrigin{
 				StreamID: FeedStreamID(entry.FeedID),
 				Title:    entry.Feed.Title,
 				HTMLUrl:  entry.Feed.SiteURL,
@@ -1027,7 +1027,7 @@ func (h *handler) userInfoHandler(w http.ResponseWriter, r *http.Request,
 }
 
 func (h *handler) streamItemIDsHandler(w http.ResponseWriter, r *http.Request,
-) (*streamIDResponse, error) {
+) (*StreamIDResponse, error) {
 	ctx := r.Context()
 	user := request.User(r)
 
@@ -1074,7 +1074,7 @@ func (h *handler) streamItemIDsHandler(w http.ResponseWriter, r *http.Request,
 
 func (h *handler) handleReadingListStreamHandler(r *http.Request,
 	rm RequestModifiers,
-) (*streamIDResponse, error) {
+) (*StreamIDResponse, error) {
 	ctx := r.Context()
 	log := logging.FromContext(ctx).With(
 		slog.String("handler", "handleReadingListStreamHandler"),
@@ -1103,7 +1103,7 @@ func (h *handler) handleReadingListStreamHandler(r *http.Request,
 
 func makeStreamIDResp(ctx context.Context, builder *storage.EntryQueryBuilder,
 	rm *RequestModifiers,
-) (streamIDResponse, error) {
+) (StreamIDResponse, error) {
 	builder.WithDefaultIDsLimit().
 		WithLimit(rm.Count).
 		WithOffset(rm.Offset).
@@ -1131,24 +1131,24 @@ func makeStreamIDResp(ctx context.Context, builder *storage.EntryQueryBuilder,
 
 	if err := g.Wait(); err != nil {
 		//nolint:wrapcheck // this err from our package
-		return streamIDResponse{}, err
+		return StreamIDResponse{}, err
 	}
 
-	itemRefs := make([]itemRef, len(rawEntryIDs))
+	itemRefs := make([]ItemRef, len(rawEntryIDs))
 	for i, entryID := range rawEntryIDs {
-		itemRefs[i] = itemRef{ID: strconv.FormatInt(entryID, 10)}
+		itemRefs[i] = ItemRef{ID: strconv.FormatInt(entryID, 10)}
 	}
 
 	var continuation int
 	if len(itemRefs)+rm.Offset < totalEntries {
 		continuation = len(itemRefs) + rm.Offset
 	}
-	return streamIDResponse{itemRefs, continuation}, nil
+	return StreamIDResponse{itemRefs, continuation}, nil
 }
 
 func (h *handler) handleStarredStreamHandler(r *http.Request,
 	rm RequestModifiers,
-) (*streamIDResponse, error) {
+) (*StreamIDResponse, error) {
 	builder := h.store.NewEntryQueryBuilder(rm.UserID).
 		WithoutStatus(model.EntryStatusRemoved).
 		WithStarred(true)
@@ -1161,7 +1161,7 @@ func (h *handler) handleStarredStreamHandler(r *http.Request,
 }
 
 func (h *handler) handleReadStreamHandler(r *http.Request, rm RequestModifiers,
-) (*streamIDResponse, error) {
+) (*StreamIDResponse, error) {
 	builder := h.store.NewEntryQueryBuilder(rm.UserID).
 		WithoutStatus(model.EntryStatusRemoved).
 		WithStatus(model.EntryStatusRead)
@@ -1174,7 +1174,7 @@ func (h *handler) handleReadStreamHandler(r *http.Request, rm RequestModifiers,
 }
 
 func (h *handler) handleFeedStreamHandler(r *http.Request, rm RequestModifiers,
-) (*streamIDResponse, error) {
+) (*StreamIDResponse, error) {
 	id, err := strconv.ParseInt(rm.Streams[0].ID, 10, 64)
 	if err != nil {
 		return nil, response.WrapServerError(err)

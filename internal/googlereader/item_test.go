@@ -13,7 +13,7 @@ import (
 func TestConvertEntryIDToLongFormItemID(t *testing.T) {
 	entryID := int64(344691561)
 	expected := "tag:google.com,2005:reader/item/00000000148b9369"
-	result := convertEntryIDToLongFormItemID(entryID)
+	result := LongItemID(entryID)
 
 	if result != expected {
 		t.Errorf("expected %s, got %s", expected, result)

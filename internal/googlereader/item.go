@@ -16,8 +16,9 @@ const (
 	ItemIDFormat = "tag:google.com,2005:reader/item/%016x"
 )
 
-func convertEntryIDToLongFormItemID(entryID int64) string {
-	// The entry ID is a 64-bit integer, so we need to format it as a 16-character hexadecimal string.
+func LongItemID(entryID int64) string {
+	// The entry ID is a 64-bit integer, so we need to format it as a 16-character
+	// hexadecimal string.
 	return fmt.Sprintf(ItemIDFormat, entryID)
 }
 
