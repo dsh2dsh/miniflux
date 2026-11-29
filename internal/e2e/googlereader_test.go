@@ -24,18 +24,27 @@ import (
 func (self *TestSuite) googleReader(t *testing.T) *googleReader {
 	t.Helper()
 
+	user, logged := self.googleReaderUser(t, self.user, self.client)
+	self.user = user
+	return logged
+}
+
+func (self *TestSuite) googleReaderUser(t *testing.T, u *model.User,
+	client *client.Client,
+) (*model.User, *googleReader) {
+	t.Helper()
+
 	m := model.UserModificationRequest{
 		GoogleReaderPassword: &self.cfg.GoogleReaderPassword,
 	}
-	user, err := self.client.UpdateUser(self.user.ID, &m)
+	user, err := client.UpdateUser(u.ID, &m)
 	require.NoError(t, err)
 	require.NotNil(t, user)
-	self.user = user
 
 	var login googlereader.LoginResponse
 	greader := googleReader{BaseURL: self.cfg.BaseURL}
 	greader.PostJSON(t, "/accounts/ClientLogin", url.Values{
-		"Email":  {self.user.Username},
+		"Email":  {user.Username},
 		"Passwd": {self.cfg.GoogleReaderPassword},
 	}, &login)
 
@@ -46,7 +55,7 @@ func (self *TestSuite) googleReader(t *testing.T) *googleReader {
 		Auth: login.Auth,
 	}, login, "Unexpected ClientLogin response")
 
-	return &googleReader{self.cfg.BaseURL, login.Auth}
+	return user, &googleReader{self.cfg.BaseURL, login.Auth}
 }
 
 func (self *TestSuite) TestGoogle_ClientLogin_unauthorized(t *testing.T) {
@@ -1498,4 +1507,208 @@ func (self *TestSuite) TestGoogle_markAllRead_invalid(t *testing.T) {
 		return e.Status != model.EntryStatusUnread
 	})
 	assert.Equal(t, -1, i, "Expected the entries to stay unread")
+}
+
+func (self *TestSuite) TestGoogle_usersCannotReadOther(t *testing.T) {
+	feedID := self.createFeed(t)
+
+	intruder, otherClient := self.makeRandomUser(t)
+	t.Cleanup(func() {
+		t.Helper()
+		require.NoError(t, self.admin.DeleteUser(intruder.ID))
+	})
+	intruder, logged := self.googleReaderUser(t, intruder, otherClient)
+
+	streams := []struct {
+		name   string
+		stream string
+	}{
+		{"item IDs of the reading list", googlereader.ReadingListStreamID()},
+		{"item IDs of the feed", googlereader.FeedStreamID(feedID)},
+	}
+
+	for _, scenario := range streams {
+		t.Run(scenario.name, func(t *testing.T) {
+			var result googlereader.StreamIDResponse
+			logged.GetJSON(t, "/reader/api/0/stream/items/ids",
+				url.Values{"s": {scenario.stream}}, &result)
+			assert.Empty(t, result.ItemRefs, "Expected no item")
+		})
+	}
+
+	result, err := self.client.FeedEntries(feedID, &client.Filter{
+		Order:     "published_at",
+		Direction: "desc",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+
+	entries := result.Entries
+	require.NotEmpty(t, entries, "expected more feed entries")
+
+	t.Run("item contents", func(t *testing.T) {
+		var result googlereader.StreamContentItemsResponse
+		logged.PostJSON(t, "/reader/api/0/stream/items/contents",
+			url.Values{"i": entries.StringIDs()},
+			&result)
+		assert.Empty(t, result.Items, "Expected no item")
+	})
+
+	t.Run("subscription list", func(t *testing.T) {
+		var result googlereader.SubscriptionsResponse
+		logged.GetJSON(t, "/reader/api/0/subscription/list", nil, &result)
+		assert.Empty(t, result.Subscriptions, "Expected no subscription")
+	})
+
+	t.Run("tag list", func(t *testing.T) {
+		var result googlereader.TagsResponse
+		logged.GetJSON(t, "/reader/api/0/tag/list", nil, &result)
+		expected := []googlereader.SubscriptionCategoryResponse{
+			{ID: googlereader.UserStarredStreamID(intruder.ID)},
+			{
+				ID:    googlereader.UserLabelStreamID(intruder.ID, "All"),
+				Label: "All",
+				Type:  "folder",
+			},
+		}
+		assert.Equal(t, expected, result.Tags,
+			"Expected only the tags of the intruder")
+	})
+}
+
+func (self *TestSuite) TestGoogle_usersCannotChangeOther(t *testing.T) {
+	category := self.createCategoryName(t, "Private")
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
+		CategoryID: category.ID,
+	})
+
+	feedEntries := func(t *testing.T) model.Entries {
+		result, err := self.client.FeedEntries(feedID, &client.Filter{
+			Order:     "published_at",
+			Direction: "desc",
+		})
+		require.NoError(t, err)
+		require.NotNil(t, result)
+
+		entries := result.Entries
+		require.NotEmpty(t, entries, "expected more feed entries")
+		return entries
+	}
+	entries := feedEntries(t)
+
+	intruder, otherClient := self.makeRandomUser(t)
+	t.Cleanup(func() {
+		t.Helper()
+		require.NoError(t, self.admin.DeleteUser(intruder.ID))
+	})
+	intruder, logged := self.googleReaderUser(t, intruder, otherClient)
+
+	// The requests either succeed without changing anything, or fail as if the
+	// data did not exist.
+	scenarios := []struct {
+		name           string
+		path           string
+		form           url.Values
+		expectedStatus int
+	}{
+		{
+			"mark the items as read and starred",
+			"/reader/api/0/edit-tag",
+			url.Values{
+				"i": entries.StringIDs(),
+				"a": {
+					googlereader.ReadStreamID(),
+					googlereader.StarredStreamID(),
+				},
+			},
+			http.StatusOK,
+		},
+		{
+			"mark the feed as read",
+			"/reader/api/0/mark-all-as-read",
+			url.Values{"s": {googlereader.FeedStreamID(feedID)}},
+			http.StatusNotFound,
+		},
+		{
+			"mark the label as read",
+			"/reader/api/0/mark-all-as-read",
+			url.Values{"s": {googlereader.LabelStreamID(category.Title)}},
+			http.StatusNotFound,
+		},
+		{
+			"rename the feed",
+			"/reader/api/0/subscription/edit",
+			url.Values{
+				"ac": {"edit"},
+				"s":  {googlereader.FeedStreamID(feedID)},
+				"t":  {"Stolen"},
+			},
+			http.StatusBadRequest,
+		},
+		{
+			"move the feed",
+			"/reader/api/0/subscription/edit",
+			url.Values{
+				"ac": {"edit"},
+				"s":  {googlereader.FeedStreamID(feedID)},
+				"a":  {googlereader.LabelStreamID("Stolen")},
+			},
+			http.StatusBadRequest,
+		},
+		{
+			"unsubscribe from the feed",
+			"/reader/api/0/subscription/edit",
+			url.Values{
+				"ac": {"unsubscribe"},
+				"s":  {googlereader.FeedStreamID(feedID)},
+			},
+			http.StatusOK,
+		},
+		{
+			"rename the label",
+			"/reader/api/0/rename-tag",
+			url.Values{
+				"s":    {googlereader.LabelStreamID("Private")},
+				"dest": {googlereader.LabelStreamID("Stolen")},
+			},
+			http.StatusNotFound,
+		},
+		{
+			"remove the label",
+			"/reader/api/0/disable-tag",
+			url.Values{"s": {googlereader.LabelStreamID("Private")}},
+			http.StatusOK,
+		},
+	}
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			status, body := logged.Post(t, scenario.path, scenario.form)
+			assert.Equal(t, scenario.expectedStatus, status,
+				"unexpected status, got %s", string(body))
+		})
+	}
+
+	feed, err := self.client.Feed(feedID)
+	require.NoError(t, err, "Expected the feed of the owner to remain")
+	require.NotNil(t, feed)
+	assert.Equal(t, self.cfg.FeedTitle, feed.Title,
+		"Expected the feed title to be unchanged")
+	assert.Equal(t, category.Title, feed.Category.Title,
+		"Expected the feed category to be unchanged")
+
+	i := slices.IndexFunc(feedEntries(t), func(e *model.Entry) bool {
+		return e.Status != model.EntryStatusUnread || e.Starred
+	})
+	assert.Equal(t, -1, i, "Expected the entries to be unchanged")
+
+	categories, err := self.client.Categories()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"All", category.Title}, categories.Titles(),
+		"Expected the categories of the owner to be unchanged")
+
+	categories, err = otherClient.Categories()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"All"}, categories.Titles(),
+		"Expected the categories of the intruder to be unchanged")
 }

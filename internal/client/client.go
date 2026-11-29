@@ -388,21 +388,21 @@ func (c *Client) DiscoverContext(ctx context.Context, url string) (Subscriptions
 }
 
 // Categories retrieves the list of categories.
-func (c *Client) Categories() ([]*model.Category, error) {
+func (c *Client) Categories() (model.Categories, error) {
 	ctx, cancel := withDefaultTimeout()
 	defer cancel()
 	return c.CategoriesContext(ctx)
 }
 
 // CategoriesContext retrieves the list of categories.
-func (c *Client) CategoriesContext(ctx context.Context) ([]*model.Category, error) {
+func (c *Client) CategoriesContext(ctx context.Context) (model.Categories, error) {
 	body, err := c.request.Get(ctx, "/v1/categories")
 	if err != nil {
 		return nil, err
 	}
 	defer body.Close()
 
-	var categories []*model.Category
+	var categories model.Categories
 	if err := json.NewDecoder(body).Decode(&categories); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}

@@ -37,6 +37,20 @@ type CategoryCreationRequest struct {
 	HideGlobally bool   `json:"hide_globally,omitzero"`
 }
 
+type Categories []*Category
+
+func (self Categories) Titles() []string {
+	if len(self) == 0 {
+		return nil
+	}
+
+	titles := make([]string, len(self))
+	for i := range self {
+		titles[i] = self[i].Title
+	}
+	return titles
+}
+
 type CategoryModificationRequest struct {
 	Title        *string `json:"title,omitzero"`
 	HideGlobally *bool   `json:"hide_globally,omitzero"`
