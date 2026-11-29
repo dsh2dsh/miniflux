@@ -376,6 +376,18 @@ func (self Entries) StringIDs() []string {
 	return ids
 }
 
+func (self Entries) Statuses() []string {
+	if len(self) == 0 {
+		return nil
+	}
+
+	statuses := make([]string, len(self))
+	for i, e := range self {
+		statuses[i] = e.Status
+	}
+	return statuses
+}
+
 // EntriesStatusUpdateRequest represents a request to change entries status.
 type EntriesStatusUpdateRequest struct {
 	EntryIDs []int64 `json:"entry_ids"`

@@ -1061,3 +1061,438 @@ func (self *TestSuite) TestGoogle_output_notJSON(t *testing.T) {
 			"%s as %q: unexpected status, got %s", path, output, string(body))
 	}
 }
+
+func (self *TestSuite) TestGoogle_editTag_ok(t *testing.T) {
+	read, unread := model.EntryStatusRead, model.EntryStatusUnread
+
+	scenarios := []struct {
+		name            string
+		initialStatus   string
+		initialStarred  bool
+		form            url.Values
+		expectedStatus  string
+		expectedStarred bool
+	}{
+		{
+			"add read",
+			unread,
+			false,
+			url.Values{"a": {googlereader.ReadStreamID()}},
+			read,
+			false,
+		},
+		{
+			"remove read",
+			read,
+			false,
+			url.Values{"r": {googlereader.ReadStreamID()}},
+			unread,
+			false,
+		},
+		{
+			"add kept-unread",
+			read,
+			false,
+			url.Values{"a": {googlereader.KeptUnreadStreamID()}},
+			unread,
+			false,
+		},
+		{
+			"remove kept-unread",
+			unread,
+			false,
+			url.Values{"r": {googlereader.KeptUnreadStreamID()}},
+			read,
+			false,
+		},
+		{
+			"add starred",
+			unread,
+			false,
+			url.Values{"a": {googlereader.StarredStreamID()}},
+			unread,
+			true,
+		},
+		{
+			"remove starred",
+			unread,
+			true,
+			url.Values{"r": {googlereader.StarredStreamID()}},
+			unread,
+			false,
+		},
+		{
+			"add read and starred",
+			unread,
+			false,
+			url.Values{
+				"a": {
+					googlereader.ReadStreamID(),
+					googlereader.StarredStreamID(),
+				},
+			},
+			read,
+			true,
+		},
+		{
+			"add read and remove starred",
+			unread,
+			true,
+			url.Values{
+				"a": {googlereader.ReadStreamID()},
+				"r": {googlereader.StarredStreamID()},
+			},
+			read,
+			false,
+		},
+		{
+			"like and broadcast are ignored",
+			unread,
+			false,
+			url.Values{
+				"a": {
+					googlereader.LikeStreamID(),
+					googlereader.BroadcastStreamID(),
+				},
+			},
+			unread,
+			false,
+		},
+	}
+
+	for _, scenario := range scenarios {
+		self.Run(t, scenario.name, func(t *testing.T) {
+			feedID := self.createFeed(t)
+			feedEntries := func(t *testing.T) model.Entries {
+				t.Helper()
+				result, err := self.client.FeedEntries(feedID, &client.Filter{
+					Order:     "published_at",
+					Direction: "desc",
+				})
+				require.NoError(t, err)
+				require.NotNil(t, result)
+
+				entries := result.Entries
+				require.GreaterOrEqual(t, len(entries), 2, "expected more feed entries")
+				return entries
+			}
+
+			entries := feedEntries(t)
+			targetIDs := []int64{entries[0].ID, entries[1].ID}
+
+			if scenario.initialStatus == read {
+				t.Logf("Mark entry ID %v as read", targetIDs)
+				require.NoError(t,
+					self.client.UpdateEntries(targetIDs, read))
+			}
+
+			if scenario.initialStarred {
+				t.Logf("Mark entry ID %v as starred", targetIDs)
+				require.NoError(t,
+					self.client.UpdateEntriesStarred(targetIDs, true))
+			}
+
+			form := url.Values{
+				"i": {
+					strconv.FormatInt(entries[0].ID, 10),
+					googlereader.LongItemID(entries[1].ID),
+				},
+			}
+			maps.Copy(form, scenario.form)
+
+			logged := self.googleReader(t)
+			logged.PostOK(t, "/reader/api/0/edit-tag", form)
+
+			entries = feedEntries(t)
+			for _, entry := range entries[:2] {
+				expected := model.Entry{
+					Status:  scenario.expectedStatus,
+					Starred: scenario.expectedStarred,
+				}
+				got := model.Entry{Status: entry.Status, Starred: entry.Starred}
+				assert.Equal(t, expected, got, "got unexpected entry")
+			}
+
+			expected := model.Entry{Status: unread}
+			got := model.Entry{
+				Status:  entries[2].Status,
+				Starred: entries[2].Starred,
+			}
+			assert.Equal(t, expected, got,
+				"Expected the entry not listed in the request to be unchanged")
+		})
+	}
+}
+
+func (self *TestSuite) TestGoogle_editTag_invalid(t *testing.T) {
+	feedID := self.createFeed(t)
+	feedEntries := func(t *testing.T) model.Entries {
+		t.Helper()
+		result, err := self.client.FeedEntries(feedID, &client.Filter{
+			Order:     "published_at",
+			Direction: "desc",
+		})
+		require.NoError(t, err)
+		require.NotNil(t, result)
+
+		entries := result.Entries
+		require.NotEmpty(t, entries, "expected more feed entries")
+		return entries
+	}
+
+	entries := feedEntries(t)
+	itemID := googlereader.LongItemID(entries[0].ID)
+
+	scenarios := []struct {
+		name           string
+		form           url.Values
+		expectedStatus int
+	}{
+		{
+			"missing item ID",
+			url.Values{"a": {googlereader.ReadStreamID()}},
+			http.StatusBadRequest,
+		},
+		{
+			"invalid item ID",
+			url.Values{"i": {"invalid"}, "a": {googlereader.ReadStreamID()}},
+			http.StatusBadRequest,
+		},
+		// The handler reports invalid tags as server errors.
+		{"no tags", url.Values{"i": {itemID}}, http.StatusInternalServerError},
+		{
+			"invalid tag",
+			url.Values{"i": {itemID}, "a": {"invalid"}},
+			http.StatusInternalServerError,
+		},
+		{
+			"label tag",
+			url.Values{"i": {itemID}, "a": {googlereader.LabelStreamID("All")}},
+			http.StatusInternalServerError,
+		},
+		{
+			"add and remove read",
+			url.Values{
+				"i": {itemID},
+				"a": {googlereader.ReadStreamID()},
+				"r": {googlereader.ReadStreamID()},
+			},
+			http.StatusInternalServerError,
+		},
+		{
+			"add read then kept-unread",
+			url.Values{
+				"i": {itemID},
+				"a": {
+					googlereader.ReadStreamID(),
+					googlereader.KeptUnreadStreamID(),
+				},
+			},
+			http.StatusInternalServerError,
+		},
+		{
+			"add kept-unread then read",
+			url.Values{
+				"i": {itemID},
+				"a": {
+					googlereader.KeptUnreadStreamID(),
+					googlereader.ReadStreamID(),
+				},
+			},
+			http.StatusInternalServerError,
+		},
+		{
+			"add and remove kept-unread",
+			url.Values{
+				"i": {itemID},
+				"a": {googlereader.KeptUnreadStreamID()},
+				"r": {googlereader.KeptUnreadStreamID()},
+			},
+			http.StatusInternalServerError,
+		},
+		{
+			"add and remove starred",
+			url.Values{
+				"i": {itemID},
+				"a": {googlereader.StarredStreamID()},
+				"r": {googlereader.StarredStreamID()},
+			},
+			http.StatusInternalServerError,
+		},
+	}
+
+	logged := self.googleReader(t)
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			status, body := logged.Post(t, "/reader/api/0/edit-tag", scenario.form)
+			assert.Equal(t, scenario.expectedStatus, status,
+				"unexpected status, got %s", string(body))
+		})
+	}
+
+	for _, entry := range feedEntries(t) {
+		expected := model.Entry{Status: model.EntryStatusUnread}
+		got := model.Entry{Status: entry.Status, Starred: entry.Starred}
+		assert.Equal(t, expected, got,
+			"Expected entry %d to be unchanged", entry.ID)
+	}
+}
+
+func (self *TestSuite) TestGoogle_markAllRead_ok(t *testing.T) {
+	feedID := self.createFeed(t)
+	feedEntries := func(t *testing.T, feedID int64) model.Entries {
+		t.Helper()
+		result, err := self.client.FeedEntries(feedID, &client.Filter{
+			Order:     "published_at",
+			Direction: "asc",
+		})
+		require.NoError(t, err)
+		require.NotNil(t, result)
+
+		entries := result.Entries
+		require.GreaterOrEqual(t, len(entries), 3, "expected more feed entries")
+		return entries
+	}
+
+	entries := feedEntries(t, feedID)
+	before := entries[2].Date
+	read, unread := model.EntryStatusRead, model.EntryStatusUnread
+
+	self.TearDownTest(t)
+
+	scenarios := []struct {
+		name             string
+		form             func(feedID int64) url.Values
+		expectedStatuses []string
+		expectedOthers   []string
+	}{
+		{
+			"feed",
+			func(feedID int64) url.Values {
+				return url.Values{"s": {googlereader.FeedStreamID(feedID)}}
+			},
+			[]string{read, read, read},
+			[]string{unread, unread, unread},
+		},
+		{
+			"label",
+			func(feedID int64) url.Values {
+				return url.Values{"s": {googlereader.LabelStreamID("All")}}
+			},
+			[]string{read, read, read},
+			[]string{unread, unread, unread},
+		},
+		{
+			"reading list",
+			func(feedID int64) url.Values {
+				return url.Values{"s": {googlereader.ReadingListStreamID()}}
+			},
+			[]string{read, read, read},
+			[]string{read, read, read},
+		},
+		{
+			"feed before a timestamp in seconds",
+			func(feedID int64) url.Values {
+				return url.Values{
+					"s":  {googlereader.FeedStreamID(feedID)},
+					"ts": {strconv.FormatInt(before.Unix(), 10)},
+				}
+			},
+			[]string{read, read, unread},
+			[]string{unread, unread, unread},
+		},
+		{
+			"feed before a timestamp in microseconds",
+			func(feedID int64) url.Values {
+				return url.Values{
+					"s":  {googlereader.FeedStreamID(feedID)},
+					"ts": {strconv.FormatInt(before.UnixMicro(), 10)},
+				}
+			},
+			[]string{read, read, unread},
+			[]string{unread, unread, unread},
+		},
+	}
+
+	for _, scenario := range scenarios {
+		self.Run(t, scenario.name, func(t *testing.T) {
+			feedID := self.createFeed(t)
+
+			category := self.createCategoryName(t, "News")
+			otherFeedID := self.createFeedWith(t, model.FeedCreationRequest{
+				FeedURL:    self.makeFeedURL(t, "/releases.atom").String(),
+				CategoryID: category.ID,
+			})
+
+			logged := self.googleReader(t)
+			logged.PostOK(t, "/reader/api/0/mark-all-as-read", scenario.form(feedID))
+
+			entries := feedEntries(t, feedID)[:3]
+			assert.Equal(t, scenario.expectedStatuses, entries.Statuses(),
+				"Unexpected statuses for the feed")
+
+			otherEntires := feedEntries(t, otherFeedID)[:3]
+			assert.Equal(t, scenario.expectedOthers, otherEntires.Statuses(),
+				"Unexpected statuses for the other feed")
+		})
+	}
+}
+
+func (self *TestSuite) TestGoogle_markAllRead_invalid(t *testing.T) {
+	feedID := self.createFeed(t)
+
+	scenarios := []struct {
+		name           string
+		form           url.Values
+		expectedStatus int
+	}{
+		{
+			"unknown label",
+			url.Values{"s": {googlereader.LabelStreamID("Unknown")}},
+			http.StatusNotFound,
+		},
+		{
+			"invalid stream",
+			url.Values{"s": {"invalid"}},
+			http.StatusBadRequest,
+		},
+		{
+			"invalid feed ID",
+			url.Values{"s": {"feed/invalid"}},
+			http.StatusBadRequest,
+		},
+		{
+			"invalid timestamp",
+			url.Values{
+				"s":  {googlereader.FeedStreamID(feedID)},
+				"ts": {"yesterday"},
+			},
+			http.StatusBadRequest,
+		},
+	}
+
+	logged := self.googleReader(t)
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			status, body := logged.Post(t, "/reader/api/0/mark-all-as-read",
+				scenario.form)
+			assert.Equal(t, scenario.expectedStatus, status,
+				"unexpected status, got %s", string(body))
+		})
+	}
+
+	result, err := self.client.FeedEntries(feedID, &client.Filter{
+		Order:     "published_at",
+		Direction: "desc",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, result)
+
+	entries := result.Entries
+	i := slices.IndexFunc(entries, func(e *model.Entry) bool {
+		return e.Status != model.EntryStatusUnread
+	})
+	assert.Equal(t, -1, i, "Expected the entries to stay unread")
+}

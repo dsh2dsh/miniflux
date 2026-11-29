@@ -64,3 +64,13 @@ func UserReadingListStreamID(userID int64) string {
 func UserReadStreamID(userID int64) string {
 	return fmt.Sprintf(userStreamPrefix, userID) + readStreamSuffix
 }
+
+func KeptUnreadStreamID() string {
+	return streamPrefix + keptUnreadStreamSuffix
+}
+
+func BroadcastStreamID() string {
+	return streamPrefix + broadcastStreamSuffix
+}
+
+func LikeStreamID() string { return streamPrefix + likeStreamSuffix }
