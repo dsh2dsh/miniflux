@@ -1514,8 +1514,19 @@ func (self *TestSuite) TestGoogle_markAllRead_invalid(t *testing.T) {
 			http.StatusNotFound,
 		},
 		{
+			"unknown feed",
+			url.Values{"s": {googlereader.FeedStreamID(feedID + 1_000_000)}},
+			http.StatusNotFound,
+		},
+		{"missing stream", url.Values{}, http.StatusBadRequest},
+		{
 			"invalid stream",
 			url.Values{"s": {"invalid"}},
+			http.StatusBadRequest,
+		},
+		{
+			"unsupported stream",
+			url.Values{"s": {googlereader.StarredStreamID()}},
 			http.StatusBadRequest,
 		},
 		{
@@ -1523,6 +1534,8 @@ func (self *TestSuite) TestGoogle_markAllRead_invalid(t *testing.T) {
 			url.Values{"s": {"feed/invalid"}},
 			http.StatusBadRequest,
 		},
+		{"zero feed ID", url.Values{"s": {"feed/0"}}, http.StatusBadRequest},
+		{"negative feed ID", url.Values{"s": {"feed/-1"}}, http.StatusBadRequest},
 		{
 			"invalid timestamp",
 			url.Values{

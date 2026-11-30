@@ -1243,12 +1243,16 @@ func (h *handler) markAllAsReadHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch stream.Type {
 	case FeedStream:
-		feedID, err := strconv.ParseInt(stream.ID, 10, 64)
+		feed, err := getFeed(ctx, stream, h.store, userID)
 		if err != nil {
-			response.BadRequestJSON(w, r, err)
+			sendErrorResponse(w, r, err)
 			return
 		}
-		affected, err := h.store.MarkFeedAsRead(ctx, userID, feedID, before)
+		if feed == nil {
+			response.NotFoundJSON(w, r)
+			return
+		}
+		affected, err := h.store.MarkFeedAsRead(ctx, userID, feed.ID, before)
 		if err != nil {
 			response.ServerErrorJSON(w, r, err)
 			return
@@ -1280,6 +1284,10 @@ func (h *handler) markAllAsReadHandler(w http.ResponseWriter, r *http.Request) {
 			response.ServerErrorJSON(w, r, err)
 			return
 		}
+	default:
+		response.BadRequestJSON(w, r, fmt.Errorf(
+			"googlereader: unsupported stream for mark-all-as-read: %s", stream))
+		return
 	}
 
 	response.Text(w, r, "OK")
