@@ -478,7 +478,7 @@ func TestDiscover(t *testing.T) {
 }
 
 func TestCategories(t *testing.T) {
-	expected := []*model.Category{
+	expected := model.Categories{
 		{
 			ID:    1,
 			Title: "Example",
