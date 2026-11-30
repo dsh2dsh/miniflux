@@ -183,6 +183,10 @@ func (h *handler) clientLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if user == nil || !user.Integration().GoogleReaderEnabled {
+		// Perform a dummy bcrypt comparison against the hashed `password` string to
+		// avoid leaking whether the user exists via response timing.
+		dummyHash := []byte("$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy")
+		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(password))
 		log.Warn(invalidUserMsg,
 			slog.Bool("authentication_failed", true),
 			slog.String("error",
