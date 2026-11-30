@@ -7,13 +7,13 @@ import (
 	"time"
 )
 
-type baseResponse struct {
+type BaseResponse struct {
 	Version       int   `json:"api_version"`
 	Authenticated int   `json:"auth"`
 	LastRefresh   int64 `json:"last_refreshed_on_time"`
 }
 
-func (b *baseResponse) SetCommonValues() {
+func (b *BaseResponse) SetCommonValues() {
 	b.Version = 3
 	b.Authenticated = 1
 	b.LastRefresh = time.Now().Unix()
@@ -37,51 +37,51 @@ at least one additional member:
 	last_refreshed_on_time contains the time of the most recently refreshed (not updated)
 	feed (Unix timestamp/integer)
 */
-func newBaseResponse() baseResponse {
-	r := baseResponse{}
+func newBaseResponse() BaseResponse {
+	r := BaseResponse{}
 	r.SetCommonValues()
 	return r
 }
 
-func newAuthFailureResponse() baseResponse {
-	return baseResponse{Version: 3, Authenticated: 0}
+func newAuthFailureResponse() BaseResponse {
+	return BaseResponse{Version: 3, Authenticated: 0}
 }
 
 type groupsResponse struct {
-	baseResponse
+	BaseResponse
 
 	Groups      []group       `json:"groups"`
 	FeedsGroups []feedsGroups `json:"feeds_groups"`
 }
 
 type feedsResponse struct {
-	baseResponse
+	BaseResponse
 
 	Feeds       []feed        `json:"feeds"`
 	FeedsGroups []feedsGroups `json:"feeds_groups"`
 }
 
 type faviconsResponse struct {
-	baseResponse
+	BaseResponse
 
 	Favicons []favicon `json:"favicons"`
 }
 
 type itemsResponse struct {
-	baseResponse
+	BaseResponse
 
 	Items []item `json:"items"`
 	Total int    `json:"total_items"`
 }
 
 type unreadResponse struct {
-	baseResponse
+	BaseResponse
 
 	ItemIDs string `json:"unread_item_ids"`
 }
 
 type savedResponse struct {
-	baseResponse
+	BaseResponse
 
 	ItemIDs string `json:"saved_item_ids"`
 }

@@ -4,8 +4,6 @@
 package ui
 
 import (
-	"crypto/md5"
-	"fmt"
 	"net/http"
 
 	"miniflux.app/v2/internal/crypto"
@@ -28,11 +26,10 @@ func (h *handler) updateIntegration(w http.ResponseWriter, r *http.Request) {
 
 	if i.FeverEnabled {
 		if f.FeverPassword != "" {
-			i.FeverToken = fmt.Sprintf("%x",
-				md5.Sum([]byte(user.Username+":"+f.FeverPassword)))
+			user.EnableFever(f.FeverPassword)
 		}
 	} else {
-		i.FeverToken = ""
+		user.EnableFever("")
 	}
 
 	if i.GoogleReaderEnabled {

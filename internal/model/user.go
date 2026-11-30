@@ -4,6 +4,7 @@
 package model
 
 import (
+	"crypto/md5"
 	"fmt"
 	"html/template"
 	"strings"
@@ -95,6 +96,7 @@ type UserModificationRequest struct {
 	AlwaysOpenExternalLinks         *bool    `json:"always_open_external_links,omitempty"`
 	OpenExternalLinkSameTab         *bool    `json:"open_external_link_same_tab,omitempty"`
 	GoogleReaderPassword            *string  `json:"googlereader_password,omitempty"`
+	FeverToken                      *string  `json:"fever_token,omitempty"`
 }
 
 func (self *UserModificationRequest) Empty() bool {
@@ -228,6 +230,10 @@ func (self *UserModificationRequest) Patch(user *User) error {
 		i.GoogleReaderEnabled = pw != ""
 		i.GoogleReaderPassword = pw
 	}
+
+	if self.FeverToken != nil {
+		user.EnableFever(*self.FeverToken)
+	}
 	return nil
 }
 
@@ -309,6 +315,17 @@ func (u *User) JavascriptHash() string {
 func (u *User) DarkTheme() string      { return switchTheme(u.Theme, "dark") }
 func (u *User) LightTheme() string     { return switchTheme(u.Theme, "light") }
 func (u *User) LightDarkTheme() string { return switchTheme(u.Theme, "system") }
+
+func (u *User) EnableFever(pw string) string {
+	if pw != "" {
+		pw = fmt.Sprintf("%x", md5.Sum([]byte(u.Username+":"+pw)))
+	}
+
+	i := u.Integration()
+	i.FeverEnabled = pw != ""
+	i.FeverToken = pw
+	return pw
+}
 
 // Users represents a list of users.
 type Users []*User

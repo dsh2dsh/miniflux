@@ -402,7 +402,7 @@ as=? where ? is replaced with read, saved or unsaved
 id=? where ? is replaced with the id of the item to modify
 */
 func (h *handler) handleWriteItems(w http.ResponseWriter, r *http.Request,
-) (*baseResponse, error) {
+) (*BaseResponse, error) {
 	ctx := r.Context()
 	userID := request.UserID(r)
 	log := logging.FromContext(ctx).With(slog.Int64("user_id", userID))
@@ -465,7 +465,7 @@ id=? where ? is replaced with the id of the feed or group to modify
 before=? where ? is replaced with the Unix timestamp of the the local client’s most recent items API request
 */
 func (h *handler) handleWriteFeeds(w http.ResponseWriter, r *http.Request,
-) (*baseResponse, error) {
+) (*BaseResponse, error) {
 	userID := request.UserID(r)
 	feedID := request.FormInt64Value(r, "id")
 	before := time.Unix(request.FormInt64Value(r, "before"), 0)
@@ -495,7 +495,7 @@ id=? where ? is replaced with the id of the feed or group to modify
 before=? where ? is replaced with the Unix timestamp of the the local client’s most recent items API request
 */
 func (h *handler) handleWriteGroups(w http.ResponseWriter, r *http.Request,
-) (*baseResponse, error) {
+) (*BaseResponse, error) {
 	groupID := request.FormInt64Value(r, "id")
 	if groupID < 0 {
 		return nil, response.WrapBadRequest(fmt.Errorf("invalid id=%v", groupID))

@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"miniflux.app/v2/internal/http/middleware"
@@ -66,7 +67,7 @@ func (self *keyAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		slog.String("client_ip", request.ClientIP(r)),
 		slog.String("user_agent", r.UserAgent()))
 
-	user, err := self.store.UserByFeverToken(ctx, apiKey)
+	user, err := self.store.UserByFeverToken(ctx, strings.ToLower(apiKey))
 	if err != nil {
 		log.Error("[Fever] Unable to fetch user by API key",
 			slog.Bool("authentication_failed", true),

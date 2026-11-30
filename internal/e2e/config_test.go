@@ -19,6 +19,7 @@ type integrationConfig struct {
 	RegularUsername      string `env:"TEST_MINIFLUX_REGULAR_USERNAME_PREFIX"`
 	RegularPassword      string `env:"TEST_MINIFLUX_REGULAR_PASSWORD"`
 	GoogleReaderPassword string `env:"TEST_MINIFLUX_GOOGLE_READER_PASSWORD"`
+	FeverToken           string `env:"TEST_MINIFLUX_FEVER_TOKEN"`
 	FeedURL              string `env:"TEST_MINIFLUX_FEED_URL"`
 	FeedTitle            string `env:"TEST_MINIFLUX_FEED_TITLE"`
 	SubscriptionTitle    string `env:"TEST_MINIFLUX_SUBSCRIPTION_TITLE"`
@@ -35,6 +36,7 @@ func newIntegrationConfig(t *testing.T) *integrationConfig {
 		RegularUsername:      "regular_test_user",
 		RegularPassword:      "regular_test_user_password",
 		GoogleReaderPassword: "google_reader_test_password",
+		FeverToken:           "fever_test_token",
 		FeedURL:              "http://127.0.0.1:8000/feed.xml",
 		FeedTitle:            "Miniflux",
 		SubscriptionTitle:    "Miniflux",
