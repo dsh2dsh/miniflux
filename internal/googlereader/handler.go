@@ -49,6 +49,9 @@ var (
 	errFeedNotFound     = errors.New("googlereader: feed not found")
 	errCategoryNotFound = errors.New("googlereader: category not found")
 	errSimultaneously   = fmt.Errorf("googlereader: %s and %s should not be supplied simultaneously", keptUnreadStreamSuffix, readStreamSuffix)
+
+	errInvalidFeedStream   = errors.New("googlereader: invalid feed stream")
+	errInvalidSubscription = errors.New("googlereader: invalid subscription")
 )
 
 // Serve handles Google Reader API calls.
@@ -270,7 +273,7 @@ func (h *handler) editTagHandler(w http.ResponseWriter, r *http.Request) {
 	log.Debug("[GoogleReader] Handle /edit-tag")
 
 	if err := r.ParseForm(); err != nil {
-		response.ServerErrorJSON(w, r, err)
+		response.BadRequestJSON(w, r, err)
 		return
 	}
 
@@ -432,7 +435,7 @@ func (h *handler) quickAddHandler(w http.ResponseWriter, r *http.Request,
 	category := Stream{NoStream, ""}
 	feed, err := h.subscribe(ctx, toSubscribe, category, "", user.ID)
 	if err != nil {
-		return nil, response.WrapServerError(err)
+		return nil, wrapErrorResponse(err)
 	}
 
 	log.Debug("[GoogleReader] Added a new feed",
@@ -449,11 +452,20 @@ func (h *handler) quickAddHandler(w http.ResponseWriter, r *http.Request,
 func getFeed(ctx context.Context, stream Stream, store *storage.Storage,
 	userID int64,
 ) (*model.Feed, error) {
-	id, err := strconv.ParseInt(stream.ID, 10, 64)
+	id, err := getFeedID(stream)
 	if err != nil {
-		return nil, fmt.Errorf("googlereader: %w", err)
+		return nil, err
 	}
 	return store.FeedByID(ctx, userID, id)
+}
+
+// getFeedID returns the ID of a feed stream, and rejects other stream types.
+func getFeedID(stream Stream) (int64, error) {
+	feedID, err := strconv.ParseInt(stream.ID, 10, 64)
+	if err != nil || stream.Type != FeedStream {
+		return 0, fmt.Errorf("%w: %s", errInvalidFeedStream, stream)
+	}
+	return feedID, nil
 }
 
 func getOrCreateCategory(ctx context.Context, streamCategory Stream,
@@ -494,7 +506,7 @@ func (h *handler) subscribe(ctx context.Context, newFeed, category Stream, title
 	}
 	lerr := validator.ValidateFeedCreation(ctx, h.store, userID, &createRequest)
 	if lerr != nil {
-		return nil, lerr
+		return nil, fmt.Errorf("%w: %w", errInvalidSubscription, lerr)
 	}
 
 	feed, lwerr := mff.New(h.store, userID, h.templates).FromRequest(ctx,
@@ -518,11 +530,12 @@ func (h *handler) subscribe(ctx context.Context, newFeed, category Stream, title
 func unsubscribe(ctx context.Context, streams []Stream, store *storage.Storage,
 	userID int64,
 ) error {
+	// Check every stream before removing any feed.
 	feedIDs := make([]int64, len(streams))
 	for i, stream := range streams {
-		feedID, err := strconv.ParseInt(stream.ID, 10, 64)
+		feedID, err := getFeedID(stream)
 		if err != nil {
-			return fmt.Errorf("googlereader: parse stream ID %q: %w", stream.ID, err)
+			return err
 		}
 		feedIDs[i] = feedID
 	}
@@ -631,26 +644,20 @@ func (h *handler) editSubscriptionHandler(w http.ResponseWriter,
 	case "subscribe":
 		_, err := h.subscribe(ctx, streamIds[0], newLabel, title, userID)
 		if err != nil {
-			response.ServerErrorJSON(w, r, err)
+			sendErrorResponse(w, r, err)
 			return
 		}
 	case "unsubscribe":
 		err := unsubscribe(ctx, streamIds, h.store, userID)
 		if err != nil {
-			response.ServerErrorJSON(w, r, err)
+			sendErrorResponse(w, r, err)
 			return
 		}
 	case "edit":
 		if title != "" {
 			err := rename(ctx, streamIds[0], title, h.store, userID)
 			if err != nil {
-				badRequest := errors.Is(err, errFeedNotFound) ||
-					errors.Is(err, errEmptyFeedTitle)
-				if badRequest {
-					response.BadRequestJSON(w, r, err)
-				} else {
-					response.ServerErrorJSON(w, r, err)
-				}
+				sendErrorResponse(w, r, err)
 				return
 			}
 		}
@@ -663,13 +670,7 @@ func (h *handler) editSubscriptionHandler(w http.ResponseWriter,
 
 			err := move(ctx, streamIds[0], newLabel, h.store, userID)
 			if err != nil {
-				badRequest := errors.Is(err, errFeedNotFound) ||
-					errors.Is(err, errCategoryNotFound)
-				if badRequest {
-					response.BadRequestJSON(w, r, err)
-				} else {
-					response.ServerErrorJSON(w, r, err)
-				}
+				sendErrorResponse(w, r, err)
 				return
 			}
 		}
@@ -699,7 +700,7 @@ func (h *handler) streamItemContentsHandler(w http.ResponseWriter,
 	}
 
 	if err := r.ParseForm(); err != nil {
-		return nil, response.WrapServerError(err)
+		return nil, response.WrapBadRequest(err)
 	}
 
 	modifiers, err := parseStreamFilterFromRequest(r, user)

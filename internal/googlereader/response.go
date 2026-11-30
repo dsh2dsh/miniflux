@@ -4,6 +4,7 @@
 package googlereader
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -129,6 +130,24 @@ type ContentItemOrigin struct {
 	StreamID string `json:"streamId"`
 	Title    string `json:"title"`
 	HTMLUrl  string `json:"htmlUrl"`
+}
+
+// sendErrorResponse responds with 400 when the request caused the error, and
+// with 500 otherwise.
+func sendErrorResponse(w http.ResponseWriter, r *http.Request, err error) {
+	response.ServerErrorJSON(w, r, wrapErrorResponse(err))
+}
+
+func wrapErrorResponse(err error) error {
+	switch {
+	case errors.Is(err, errEmptyFeedTitle),
+		errors.Is(err, errFeedNotFound),
+		errors.Is(err, errCategoryNotFound),
+		errors.Is(err, errInvalidFeedStream),
+		errors.Is(err, errInvalidSubscription):
+		return response.WrapBadRequest(err)
+	}
+	return err
 }
 
 func sendUnauthorizedResponse(w http.ResponseWriter, r *http.Request) {

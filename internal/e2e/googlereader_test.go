@@ -287,6 +287,22 @@ func (self *TestSuite) TestGoogle_quickAdd_invalidURL(t *testing.T) {
 	}
 }
 
+func (self *TestSuite) TestGoogle_quickAdd_existing(t *testing.T) {
+	feedID := self.createFeed(t)
+
+	logged := self.googleReader(t)
+	status, body := logged.Post(t, "/reader/api/0/subscription/quickadd",
+		url.Values{"quickadd": {self.cfg.FeedURL}})
+	assert.Equal(t, http.StatusBadRequest, status,
+		"%q: unexpected status, got %s", status, string(body))
+
+	feeds, err := self.client.Feeds()
+	self.Require().NoError(err)
+	self.Len(feeds, 1, "Invalid number of feeds")
+	self.Equal(feedID, feeds[0].ID, "Invalid feedID")
+	self.Equal(self.cfg.FeedURL, feeds[0].FeedURL, "Invalid feed URL")
+}
+
 func (self *TestSuite) TestGoogle_subscriptionEdit_subscribe(t *testing.T) {
 	scenarios := []struct {
 		name     string
@@ -414,6 +430,9 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_invalid(t *testing.T) {
 	feedID := self.createFeed(t)
 	unknownFeed := googlereader.FeedStreamID(feedID + 1_000_000)
 
+	// A label whose title is the feed ID must not be taken for the feed.
+	numericLabel := googlereader.LabelStreamID(strconv.FormatInt(feedID, 10))
+
 	scenarios := []struct {
 		name string
 		form url.Values
@@ -456,6 +475,20 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_invalid(t *testing.T) {
 			},
 		},
 		{
+			"subscribe to an existing feed",
+			url.Values{
+				"ac": {"subscribe"},
+				"s":  {"feed/" + self.cfg.FeedURL},
+			},
+		},
+		{
+			"subscribe to an invalid URL",
+			url.Values{
+				"ac": {"subscribe"},
+				"s":  {"feed/invalid"},
+			},
+		},
+		{
 			"move to a state instead of a label",
 			url.Values{
 				"ac": {"edit"},
@@ -472,11 +505,49 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_invalid(t *testing.T) {
 			},
 		},
 		{
+			"rename an invalid feed ID",
+			url.Values{
+				"ac": {"edit"},
+				"s":  {"feed/invalid"},
+				"t":  {"Renamed"},
+			},
+		},
+		{
+			"rename a label",
+			url.Values{
+				"ac": {"edit"},
+				"s":  {numericLabel},
+				"t":  {"Renamed"},
+			},
+		},
+		{
 			"move an unknown feed",
 			url.Values{
 				"ac": {"edit"},
 				"s":  {unknownFeed},
 				"a":  {googlereader.LabelStreamID("Tech")},
+			},
+		},
+		{
+			"move an invalid feed ID",
+			url.Values{
+				"ac": {"edit"},
+				"s":  {"feed/invalid"},
+				"a":  {googlereader.LabelStreamID("Tech")},
+			},
+		},
+		{
+			"unsubscribe from an invalid feed ID",
+			url.Values{
+				"ac": {"unsubscribe"},
+				"s":  {googlereader.FeedStreamID(feedID), "feed/invalid"},
+			},
+		},
+		{
+			"unsubscribe from a label",
+			url.Values{
+				"ac": {"unsubscribe"},
+				"s":  {numericLabel},
 			},
 		},
 	}
@@ -491,7 +562,7 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_invalid(t *testing.T) {
 	}
 
 	feed, err := self.client.Feed(feedID)
-	require.NoError(t, err)
+	require.NoError(t, err, "Expected the feed to remain")
 	require.NotNil(t, feed)
 
 	assert.Equal(t, self.cfg.FeedTitle, feed.Title,
