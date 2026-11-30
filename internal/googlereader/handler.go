@@ -1081,18 +1081,10 @@ func (h *handler) handleReadingListStreamHandler(r *http.Request,
 		slog.String("handler", "handleReadingListStreamHandler"),
 		slog.String("client_ip", request.ClientIP(r)),
 		slog.String("user_agent", r.UserAgent()))
-	slog.Debug("[GoogleReader] Handle ReadingListStream")
+	log.Debug("[GoogleReader] Handle ReadingListStream")
 
 	builder := h.store.NewEntryQueryBuilder(rm.UserID)
-	for _, s := range rm.ExcludeTargets {
-		switch s.Type {
-		case ReadStream:
-			builder.WithStatus(model.EntryStatusUnread)
-		default:
-			log.Warn("[GoogleReader] Unknown ExcludeTargets filter type",
-				slog.Int("filter_type", int(s.Type)))
-		}
-	}
+	applyStreamFilters(logging.WithLogger(ctx, log), builder, rm)
 
 	builder.WithoutStatus(model.EntryStatusRemoved)
 	streamId, err := makeStreamIDResp(ctx, builder, &rm)
@@ -1150,9 +1142,17 @@ func makeStreamIDResp(ctx context.Context, builder *storage.EntryQueryBuilder,
 func (h *handler) handleStarredStreamHandler(r *http.Request,
 	rm RequestModifiers,
 ) (*StreamIDResponse, error) {
+	ctx := r.Context()
+	log := logging.FromContext(ctx).With(
+		slog.String("handler", "handleStarredStreamHandler"),
+		slog.String("client_ip", request.ClientIP(r)),
+		slog.String("user_agent", r.UserAgent()))
+	log.Debug("[GoogleReader] Handle StarredStream")
+
 	builder := h.store.NewEntryQueryBuilder(rm.UserID).
 		WithoutStatus(model.EntryStatusRemoved).
 		WithStarred(true)
+	applyStreamFilters(logging.WithLogger(ctx, log), builder, rm)
 
 	streamId, err := makeStreamIDResp(r.Context(), builder, &rm)
 	if err != nil {
@@ -1163,15 +1163,60 @@ func (h *handler) handleStarredStreamHandler(r *http.Request,
 
 func (h *handler) handleReadStreamHandler(r *http.Request, rm RequestModifiers,
 ) (*StreamIDResponse, error) {
+	ctx := r.Context()
+	log := logging.FromContext(ctx).With(
+		slog.String("handler", "handleStarredStreamHandler"),
+		slog.String("client_ip", request.ClientIP(r)),
+		slog.String("user_agent", r.UserAgent()))
+	log.Debug("[GoogleReader] Handle ReadStream")
+
 	builder := h.store.NewEntryQueryBuilder(rm.UserID).
 		WithoutStatus(model.EntryStatusRemoved).
 		WithStatus(model.EntryStatusRead)
+	applyStreamFilters(logging.WithLogger(ctx, log), builder, rm)
 
 	streamId, err := makeStreamIDResp(r.Context(), builder, &rm)
 	if err != nil {
 		return nil, response.WrapServerError(err)
 	}
 	return &streamId, nil
+}
+
+// applyStreamFilters keeps only the items in the states the request includes
+// (it), and drops the items in the states it excludes (xt). Only the read and
+// starred states are supported: other filters are logged and ignored.
+func applyStreamFilters(ctx context.Context, builder *storage.EntryQueryBuilder,
+	rm RequestModifiers,
+) {
+	for _, s := range rm.ExcludeTargets {
+		switch s.Type {
+		case ReadStream:
+			builder.WithStatuses([]string{model.EntryStatusUnread})
+		case StarredStream:
+			builder.WithStarred(false)
+		default:
+			logIgnoredStreamFilter(ctx, paramStreamExcludes, s)
+		}
+	}
+
+	for _, s := range rm.FilterTargets {
+		switch s.Type {
+		case ReadStream:
+			builder.WithStatuses([]string{model.EntryStatusRead})
+		case StarredStream:
+			builder.WithStarred(true)
+		default:
+			logIgnoredStreamFilter(ctx, paramStreamFilters, s)
+		}
+	}
+}
+
+func logIgnoredStreamFilter(ctx context.Context, param string, s Stream) {
+	logging.FromContext(ctx).Warn(
+		"[GoogleReader] Ignoring unsupported stream filter",
+		slog.String("param", param),
+		slog.String("stream", s.String()),
+	)
 }
 
 func (h *handler) handleFeedStreamHandler(r *http.Request, rm RequestModifiers,
@@ -1181,9 +1226,17 @@ func (h *handler) handleFeedStreamHandler(r *http.Request, rm RequestModifiers,
 		return nil, response.WrapBadRequest(err)
 	}
 
+	ctx := r.Context()
+	log := logging.FromContext(ctx).With(
+		slog.String("handler", "handleStarredStreamHandler"),
+		slog.String("client_ip", request.ClientIP(r)),
+		slog.String("user_agent", r.UserAgent()))
+	log.Debug("[GoogleReader] Handle FeedStream")
+
 	builder := h.store.NewEntryQueryBuilder(rm.UserID).
 		WithFeedID(id).
 		WithoutStatus(model.EntryStatusRemoved)
+	applyStreamFilters(logging.WithLogger(ctx, log), builder, rm)
 
 	for _, s := range rm.ExcludeTargets {
 		if s.Type == ReadStream {

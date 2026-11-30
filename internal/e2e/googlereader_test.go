@@ -842,6 +842,42 @@ func (self *TestSuite) TestGoogle_streamItemsIDs_ok(t *testing.T) {
 			false,
 		},
 		{
+			"feed without starred items",
+			url.Values{
+				"s":  {googlereader.FeedStreamID(feedID)},
+				"xt": {googlereader.StarredStreamID()},
+			},
+			slices.Concat(stringIDs[0:2], stringIDs[3:]),
+			false,
+		},
+		{
+			"feed with only read items",
+			url.Values{
+				"s":  {googlereader.FeedStreamID(feedID)},
+				"it": {googlereader.ReadStreamID()},
+			},
+			stringIDs[0:1],
+			false,
+		},
+		{
+			"feed with only starred items",
+			url.Values{
+				"s":  {googlereader.FeedStreamID(feedID)},
+				"it": {googlereader.StarredStreamID()},
+			},
+			stringIDs[2:3],
+			false,
+		},
+		{
+			"feed with an unsupported filter",
+			url.Values{
+				"s":  {googlereader.FeedStreamID(feedID)},
+				"it": {googlereader.LabelStreamID("All")},
+			},
+			stringIDs,
+			false,
+		},
+		{
 			"reading list",
 			url.Values{
 				"s": {googlereader.ReadingListStreamID()},
@@ -857,6 +893,24 @@ func (self *TestSuite) TestGoogle_streamItemsIDs_ok(t *testing.T) {
 			},
 			stringIDs[1:],
 			true,
+		},
+		{
+			"reading list without read or starred items",
+			url.Values{
+				"s":  {googlereader.ReadingListStreamID()},
+				"xt": {googlereader.ReadStreamID(), googlereader.StarredStreamID()},
+			},
+			slices.Concat(stringIDs[1:2], stringIDs[3:]),
+			true,
+		},
+		{
+			"reading list with only starred items",
+			url.Values{
+				"s":  {googlereader.ReadingListStreamID()},
+				"it": {googlereader.StarredStreamID()},
+			},
+			stringIDs[2:3],
+			false,
 		},
 		{
 			"reading list published between",
@@ -883,9 +937,27 @@ func (self *TestSuite) TestGoogle_streamItemsIDs_ok(t *testing.T) {
 			false,
 		},
 		{
+			"starred with only read items",
+			url.Values{
+				"s":  {googlereader.StarredStreamID()},
+				"it": {googlereader.ReadStreamID()},
+			},
+			nil,
+			false,
+		},
+		{
 			"read",
 			url.Values{"s": {googlereader.ReadStreamID()}},
 			[]string{stringIDs[0]},
+			false,
+		},
+		{
+			"read with only starred items",
+			url.Values{
+				"s":  {googlereader.ReadStreamID()},
+				"it": {googlereader.StarredStreamID()},
+			},
+			nil,
 			false,
 		},
 	}
