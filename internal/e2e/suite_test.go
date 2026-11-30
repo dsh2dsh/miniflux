@@ -122,6 +122,35 @@ func (self *TestSuite) createFeed(t *testing.T) int64 {
 	return self.createFeedWith(t, model.FeedCreationRequest{})
 }
 
+func (self *TestSuite) createFeedURL(t *testing.T, feedURL string,
+	opts ...func(*model.FeedCreationRequest),
+) (int64, string) {
+	t.Helper()
+
+	if feedURL == "" {
+		feedURL = self.cfg.FeedURL
+	} else {
+		feedURL = self.makeFeedURL(t, feedURL).String()
+	}
+
+	r := model.FeedCreationRequest{FeedURL: feedURL}
+	for _, fn := range opts {
+		fn(&r)
+	}
+	return self.createFeedWith(t, r), feedURL
+}
+
+func (self *TestSuite) makeFeedURL(t *testing.T, p string) *url.URL {
+	t.Helper()
+
+	u, err := url.Parse(self.cfg.FeedURL)
+	require.NoError(t, err)
+
+	u2, err := url.Parse(p)
+	require.NoError(t, err)
+	return u.ResolveReference(u2)
+}
+
 func (self *TestSuite) createFeedWith(t *testing.T, r model.FeedCreationRequest,
 ) int64 {
 	t.Helper()
@@ -139,20 +168,38 @@ func (self *TestSuite) createFeedWith(t *testing.T, r model.FeedCreationRequest,
 func (self *TestSuite) checkFeedIsRead(t *testing.T, feedID int64) {
 	t.Helper()
 
-	results, err := self.client.FeedEntries(feedID, nil)
-	require.NoError(t, err)
-	require.NotNil(t, results)
-	t.Log("Got entries:", len(results.Entries))
-
-	i := slices.IndexFunc(results.Entries, func(entry *model.Entry) bool {
+	entries := self.feedEntries(t, feedID)
+	i := slices.IndexFunc(entries, func(entry *model.Entry) bool {
 		return entry.Status != model.EntryStatusRead
 	})
 
 	if !assert.Equal(t, -1, i) {
-		entry := results.Entries[i]
+		entry := entries[i]
 		t.Logf("Status for entry %d was %q instead of %q",
 			entry.ID, entry.Status, model.EntryStatusRead)
 	}
+}
+
+func (self *TestSuite) feedEntries(t *testing.T, feedID int64,
+	opts ...func(f *client.Filter),
+) model.Entries {
+	t.Helper()
+
+	var filter *client.Filter
+	if len(opts) != 0 {
+		filter = new(client.Filter)
+		for _, fn := range opts {
+			fn(filter)
+		}
+	}
+
+	results, err := self.client.FeedEntries(feedID, filter)
+	require.NoError(t, err)
+	require.NotNil(t, results)
+
+	entries := results.Entries
+	t.Log("Got entries:", len(entries))
+	return entries
 }
 
 func (self *TestSuite) createCategory(t *testing.T) *model.Category {
@@ -168,15 +215,4 @@ func (self *TestSuite) createCategoryName(t *testing.T, title string,
 	require.NotNil(t, category)
 	require.Equal(t, title, category.Title, "unexpected category title")
 	return category
-}
-
-func (self *TestSuite) makeFeedURL(t *testing.T, p string) *url.URL {
-	t.Helper()
-
-	u, err := url.Parse(self.cfg.FeedURL)
-	require.NoError(t, err)
-
-	u2, err := url.Parse(p)
-	require.NoError(t, err)
-	return u.ResolveReference(u2)
 }

@@ -562,27 +562,19 @@ func (self *TestSuite) TestCreateFeedEndpoint(t *testing.T) {
 }
 
 func (self *TestSuite) TestCreateFeedEndpoint_2entries(t *testing.T) {
-	feedURL := self.makeFeedURL(t, "/2entries.xml")
+	feedID, feedURL := self.createFeedURL(t, "/2entries.xml")
 	self.T().Log(feedURL)
-	feedID := self.createFeedWith(t,
-		model.FeedCreationRequest{FeedURL: feedURL.String()})
 
-	result, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err)
-	self.Require().NotNil(result)
-	self.Len(result.Entries, 2)
+	entries := self.feedEntries(t, feedID)
+	assert.Len(t, entries, 2)
 }
 
 func (self *TestSuite) TestCreateFeedEndpoint_2hash(t *testing.T) {
-	feedURL := self.makeFeedURL(t, "/2hash.xml")
+	feedID, feedURL := self.createFeedURL(t, "/2hash.xml")
 	self.T().Log(feedURL)
-	feedID := self.createFeedWith(t,
-		model.FeedCreationRequest{FeedURL: feedURL.String()})
 
-	result, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err)
-	self.Require().NotNil(result)
-	self.Len(result.Entries, 1)
+	entries := self.feedEntries(t, feedID)
+	assert.Len(t, entries, 1)
 }
 
 func (self *TestSuite) TestCannotCreateDuplicatedFeed(t *testing.T) {
@@ -703,11 +695,8 @@ func (self *TestSuite) TestCannotHaveDuplicateFeedWhenUpdatingFeed(t *testing.T,
 ) {
 	self.createFeed(t)
 
-	feedURL := self.makeFeedURL(t, "/2entries.xml")
+	feedID, feedURL := self.createFeedURL(t, "/2entries.xml")
 	self.T().Log(feedURL)
-	feedID := self.createFeedWith(t, model.FeedCreationRequest{
-		FeedURL: feedURL.String(),
-	})
 
 	feedModify := model.FeedModificationRequest{
 		FeedURL: new(self.cfg.FeedURL),
@@ -928,31 +917,28 @@ func (self *TestSuite) TestRefreshFeedEndpoint_markedRead(t *testing.T) {
 func (self *TestSuite) TestRefreshFeedEndpoint_dedup(t *testing.T) {
 	self.createFeed(t)
 
-	feedURL := self.makeFeedURL(t, "/empty.xml")
-	self.T().Log(feedURL.String())
-	feedID := self.createFeedWith(t, model.FeedCreationRequest{
-		FeedURL:         feedURL.String(),
-		IgnoreHTTPCache: true,
-	})
+	feedID, feedURL := self.createFeedURL(t, "/empty.xml",
+		func(r *model.FeedCreationRequest) {
+			r.IgnoreHTTPCache = true
+		})
+	self.T().Log(feedURL)
 
-	feedURL = self.makeFeedURL(t, "/dups.xml")
-	self.T().Log(feedURL.String())
+	feedURL = self.makeFeedURL(t, "/dups.xml").String()
+	self.T().Log(feedURL)
 	feedModify := model.FeedModificationRequest{
-		FeedURL: new(feedURL.String()),
+		FeedURL: &feedURL,
 	}
 	updatedFeed, err := self.client.UpdateFeed(feedID, &feedModify)
 	self.Require().NoError(err)
 	self.Require().NotNil(updatedFeed)
-	self.Equal(feedURL.String(), updatedFeed.FeedURL)
+	self.Equal(feedURL, updatedFeed.FeedURL)
 
 	self.Require().NoError(self.client.RefreshFeed(feedID))
 
-	result, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err)
-	self.Require().NotNil(result)
-	self.Require().NotEmpty(result.Entries)
+	entries := self.feedEntries(t, feedID)
+	require.NotEmpty(t, entries)
 
-	entry := result.Entries[0]
+	entry := entries[0]
 	self.Require().NotNil(entry)
 	self.Equal(model.EntryStatusRead, entry.Status)
 }
@@ -1204,39 +1190,35 @@ func (self *TestSuite) TestGetGlobalEntriesEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestCannotGetRemovedEntries(t *testing.T) {
 	feedID := self.createFeed(t)
-	feedEntries, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(feedEntries)
-	self.Require().NotZero(feedEntries.Total)
+	feedEntries := self.feedEntries(t, feedID)
+	self.Require().NotEmpty(feedEntries)
 
 	self.Require().NoError(self.client.UpdateEntries(
-		[]int64{feedEntries.Entries[0].ID}, model.EntryStatusRemoved))
+		[]int64{feedEntries[0].ID}, model.EntryStatusRemoved))
 
-	_, err = self.client.Entry(feedEntries.Entries[0].ID)
+	_, err := self.client.Entry(feedEntries[0].ID)
 	self.Require().ErrorIs(err, client.ErrNotFound)
 
-	_, err = self.client.FeedEntry(feedID, feedEntries.Entries[0].ID)
+	_, err = self.client.FeedEntry(feedID, feedEntries[0].ID)
 	self.Require().ErrorIs(err, client.ErrNotFound)
 
-	_, err = self.client.CategoryEntry(feedEntries.Entries[0].Feed.Category.ID,
-		feedEntries.Entries[0].ID)
+	_, err = self.client.CategoryEntry(feedEntries[0].Feed.Category.ID,
+		feedEntries[0].ID)
 	self.Require().ErrorIs(err, client.ErrNotFound)
 
 	updatedFeedEntries, err := self.client.Entries(&client.Filter{FeedID: feedID})
 	self.Require().NoError(err)
-	self.Equal(feedEntries.Total-1, updatedFeedEntries.Total)
+	self.Equal(len(feedEntries)-1, updatedFeedEntries.Total)
 }
 
 func (self *TestSuite) TestUpdateEnclosureEndpoint(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(result)
+	entries := self.feedEntries(t, feedID)
 
 	var entry *model.Entry
 	var enclosure *model.Enclosure
 	at := 1
-	for _, entry = range result.Entries {
+	for _, entry = range entries {
 		if len(entry.Enclosures()) > at {
 			enclosure = &entry.Enclosures()[at]
 			break
@@ -1248,7 +1230,7 @@ func (self *TestSuite) TestUpdateEnclosureEndpoint(t *testing.T) {
 	update := model.EnclosureUpdateRequest{
 		MediaProgression: enclosure.MediaProgression,
 	}
-	err = self.client.UpdateEnclosure(entry.ID, int64(at), &update)
+	err := self.client.UpdateEnclosure(entry.ID, int64(at), &update)
 	self.Require().NoError(err)
 
 	entry2, err := self.client.Entry(entry.ID)
@@ -1265,13 +1247,11 @@ func (self *TestSuite) TestUpdateEnclosureEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestGetEnclosureEndpoint(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(result)
+	entries := self.feedEntries(t, feedID)
 
 	var entry *model.Entry
 	var expectedEnclosure *model.Enclosure
-	for _, entry = range result.Entries {
+	for _, entry = range entries {
 		if len(entry.Enclosures()) != 0 {
 			expectedEnclosure = &entry.Enclosures()[0]
 			break
@@ -1288,28 +1268,26 @@ func (self *TestSuite) TestGetEnclosureEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestGetEntryEndpoints(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(result)
-	self.Require().NotEmpty(result.Entries)
+	entries := self.feedEntries(t, feedID)
+	self.Require().NotEmpty(entries)
 
-	entry, err := self.client.FeedEntry(feedID, result.Entries[0].ID)
+	entry, err := self.client.FeedEntry(feedID, entries[0].ID)
 	self.Require().NoError(err)
 	self.Require().NotNil(entry)
-	self.Equal(result.Entries[0].ID, entry.ID, "Invalid entryID")
+	self.Equal(entries[0].ID, entry.ID, "Invalid entryID")
 	self.Equal(feedID, entry.FeedID, "Invalid feedID")
 	self.Equal(self.cfg.FeedURL, entry.Feed.FeedURL, "Invalid feed URL")
 
-	entry, err = self.client.Entry(result.Entries[0].ID)
+	entry, err = self.client.Entry(entries[0].ID)
 	self.Require().NoError(err)
 	self.Require().NotNil(entry)
-	self.Equal(result.Entries[0].ID, entry.ID, "Invalid entryID")
+	self.Equal(entries[0].ID, entry.ID, "Invalid entryID")
 
 	entry, err = self.client.CategoryEntry(
-		result.Entries[0].Feed.Category.ID, result.Entries[0].ID)
+		entries[0].Feed.Category.ID, entries[0].ID)
 	self.Require().NoError(err)
 	self.Require().NotNil(entry)
-	self.Equal(result.Entries[0].ID, entry.ID, "Invalid entryID")
+	self.Equal(entries[0].ID, entry.ID, "Invalid entryID")
 }
 
 func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
@@ -1323,17 +1301,15 @@ func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
 
 	// Subscribe to a feed so there are entries.
 	feedID := self.createFeed(t)
-	allEntries, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err)
-	self.Require().NotNil(allEntries)
-	self.NotEmpty(allEntries.Entries, "Expected feed to have entries")
+	entries := self.feedEntries(t, feedID)
+	self.NotEmpty(entries, "Expected feed to have entries")
 
 	// Without filters, all entries should be returned.
 	result, err = self.client.EntryIDs(nil)
 	self.Require().NoError(err)
 	self.Require().NotNil(result)
-	self.Len(result.EntryIDs, len(allEntries.Entries))
-	self.Equal(allEntries.Total, result.Total)
+	self.Len(result.EntryIDs, len(entries))
+	self.Equal(len(entries), result.Total)
 
 	// Filter by status=unread: all entries should be unread initially.
 	unreadResult, err := self.client.EntryIDs(&client.EntryIDsFilter{
@@ -1341,10 +1317,10 @@ func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
 	})
 	self.Require().NoError(err)
 	self.Require().NotNil(unreadResult)
-	self.Len(unreadResult.EntryIDs, len(allEntries.Entries))
+	self.Len(unreadResult.EntryIDs, len(entries))
 
 	// Mark one entry as read and verify status filter results update.
-	firstEntryID := allEntries.Entries[0].ID
+	firstEntryID := entries[0].ID
 	self.Require().NoError(
 		self.client.UpdateEntries([]int64{firstEntryID}, model.EntryStatusRead))
 
@@ -1353,8 +1329,8 @@ func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
 	})
 	self.Require().NoError(err)
 	self.Require().NotNil(unreadResult)
-	self.Len(unreadResult.EntryIDs, len(allEntries.Entries)-1)
-	self.Equal(allEntries.Total-1, unreadResult.Total)
+	self.Len(unreadResult.EntryIDs, len(entries)-1)
+	self.Equal(len(entries)-1, unreadResult.Total)
 	self.Equal(int(-1), slices.Index(unreadResult.EntryIDs, firstEntryID),
 		"Entry ID %d should not appear in unread IDs after being marked as read",
 		firstEntryID)
@@ -1368,7 +1344,7 @@ func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
 	self.Equal(firstEntryID, readResult.EntryIDs[0],
 		"Expected only entry %d in read results", firstEntryID)
 
-	if allEntries.Total > 2 {
+	if len(entries) > 2 {
 		pagedResult, err := self.client.EntryIDs(&client.EntryIDsFilter{
 			Status: model.EntryStatusUnread,
 			Limit:  1,
@@ -1377,7 +1353,7 @@ func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
 		self.Require().NoError(err)
 		self.Require().NotNil(pagedResult)
 		self.Len(pagedResult.EntryIDs, 1, "Expected 1 entry ID with limit=1")
-		self.Equal(allEntries.Total-1, pagedResult.Total)
+		self.Equal(len(entries)-1, pagedResult.Total)
 
 		// offset=1 should skip the first entry.
 		offsetResult, err := self.client.EntryIDs(&client.EntryIDsFilter{
@@ -1475,16 +1451,14 @@ func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestUpdateEntryStatusEndpoint(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(result)
-	self.Require().NotEmpty(result.Entries)
+	entries := self.feedEntries(t, feedID)
+	self.Require().NotEmpty(entries)
 
-	err = self.client.UpdateEntries([]int64{result.Entries[0].ID},
+	err := self.client.UpdateEntries([]int64{entries[0].ID},
 		model.EntryStatusRead)
 	self.Require().NoError(err)
 
-	entry, err := self.client.Entry(result.Entries[0].ID)
+	entry, err := self.client.Entry(entries[0].ID)
 	self.Require().NoError(err)
 	self.Require().NotNil(entry)
 	self.Equal(model.EntryStatusRead, entry.Status, "Invalid status")
@@ -1492,12 +1466,10 @@ func (self *TestSuite) TestUpdateEntryStatusEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestUpdateEntriesStarredEndpoint(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(result)
-	self.Require().NotEmpty(result.Entries)
+	entries := self.feedEntries(t, feedID)
+	self.Require().NotEmpty(entries)
 
-	entryID := result.Entries[0].ID
+	entryID := entries[0].ID
 	// Star the entry without changing its status.
 	self.Require().NoError(
 		self.client.UpdateEntriesStarred([]int64{entryID}, true))
@@ -1519,24 +1491,21 @@ func (self *TestSuite) TestUpdateEntriesStarredEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestUpdateEntryEndpoint(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(result)
-	self.Require().NotEmpty(result.Entries)
+	entries := self.feedEntries(t, feedID)
+	self.Require().NotEmpty(entries)
 
 	entryUpdate := model.EntryUpdateRequest{
 		Title:   new("New title"),
 		Content: new("New content"),
 	}
 
-	updatedEntry, err := self.client.UpdateEntry(
-		result.Entries[0].ID, &entryUpdate)
+	updatedEntry, err := self.client.UpdateEntry(entries[0].ID, &entryUpdate)
 	self.Require().NoError(err)
 	self.Require().NotNil(updatedEntry)
 	self.Equal("New title", updatedEntry.Title, "Invalid title")
 	self.Equal("New content", updatedEntry.Content, "Invalid content")
 
-	entry, err := self.client.Entry(result.Entries[0].ID)
+	entry, err := self.client.Entry(entries[0].ID)
 	self.Require().NoError(err)
 	self.Require().NotNil(entry)
 	self.Equal("New title", entry.Title, "Invalid title")
@@ -1545,14 +1514,14 @@ func (self *TestSuite) TestUpdateEntryEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestToggleBookmarkEndpoint(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, &client.Filter{Limit: 1})
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(result)
-	self.Require().NotEmpty(result.Entries)
+	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+		filter.Limit = 1
+	})
+	self.Require().NotEmpty(entries)
 
-	self.Require().NoError(self.client.ToggleBookmark(result.Entries[0].ID))
+	self.Require().NoError(self.client.ToggleBookmark(entries[0].ID))
 
-	entry, err := self.client.Entry(result.Entries[0].ID)
+	entry, err := self.client.Entry(entries[0].ID)
 	self.Require().NoError(err)
 	self.Require().NotNil(entry)
 	self.True(entry.Starred, "The entry should be bookmarked")
@@ -1560,13 +1529,13 @@ func (self *TestSuite) TestToggleBookmarkEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestSaveEntryEndpoint(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, &client.Filter{Limit: 1})
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(result)
-	self.Require().NotEmpty(result.Entries)
+	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+		filter.Limit = 1
+	})
+	self.Require().NotEmpty(entries)
 
 	self.Require().ErrorIs(
-		self.client.SaveEntry(result.Entries[0].ID), client.ErrBadRequest,
+		self.client.SaveEntry(entries[0].ID), client.ErrBadRequest,
 		"Saving an entry should raise a bad request error because no integration is configured")
 }
 
@@ -1579,25 +1548,24 @@ func (self *TestSuite) TestFetchIntegrationsStatusEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestFetchContentEndpoint(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, &client.Filter{Limit: 1})
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(result)
-	self.Require().NotEmpty(result.Entries)
+	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+		filter.Limit = 1
+	})
+	self.Require().NotEmpty(entries)
 
-	content, err := self.client.FetchEntryOriginalContent(result.Entries[0].ID)
+	content, err := self.client.FetchEntryOriginalContent(entries[0].ID)
 	self.Require().NoError(err)
 	self.NotEmpty(content, "Invalid content")
 }
 
 func (self *TestSuite) TestFlushHistoryEndpoint(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, &client.Filter{Limit: 3})
-	self.Require().NoError(err, "Failed to get entries")
-	self.Require().NotNil(result)
-	self.Require().NotEmpty(result.Entries)
+	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+		filter.Limit = 3
+	})
+	self.Require().NotEmpty(entries)
 
-	err = self.client.UpdateEntries(
-		[]int64{result.Entries[0].ID, result.Entries[1].ID},
+	err := self.client.UpdateEntries([]int64{entries[0].ID, entries[1].ID},
 		model.EntryStatusRead)
 	self.Require().NoError(err)
 
@@ -1611,10 +1579,7 @@ func (self *TestSuite) TestFlushHistoryEndpoint(t *testing.T) {
 }
 
 func (self *TestSuite) TestImportEntries(t *testing.T) {
-	feedURL := self.makeFeedURL(t, "/empty.xml")
-	self.createFeedWith(t, model.FeedCreationRequest{
-		FeedURL: feedURL.String(),
-	})
+	_, feedURL := self.createFeedURL(t, "/empty.xml")
 
 	entry := model.ExternalEntry{
 		URL:     "https://example.org/imported-entry",
@@ -1624,7 +1589,7 @@ func (self *TestSuite) TestImportEntries(t *testing.T) {
 	}
 
 	importReq := model.ImportEntries{
-		FeedURL: feedURL.String(),
+		FeedURL: feedURL,
 		Entries: []*model.ExternalEntry{&entry},
 	}
 
@@ -1664,25 +1629,23 @@ func (self *TestSuite) TestRefreshRemovedEntry(t *testing.T) {
 	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		IgnoreHTTPCache: true,
 	})
-	entries, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err)
-	self.Require().NotNil(entries)
-	self.Require().NotEmpty(entries.Entries)
+	entries := self.feedEntries(t, feedID)
+	self.Require().NotEmpty(entries)
 
-	entry := entries.Entries[0]
+	entry := entries[0]
 	self.T().Log(entry.Title)
 	self.T().Log(entry.Hash)
 	self.Require().NoError(self.client.UpdateEntries(
 		[]int64{entry.ID}, model.EntryStatusRemoved))
 
-	_, err = self.client.Entry(entry.ID)
+	_, err := self.client.Entry(entry.ID)
 	self.T().Log(err)
 	self.Require().ErrorIs(err, client.ErrNotFound)
 
-	feedURL := self.makeFeedURL(t, "/updated_entry.xml")
+	feedURL := self.makeFeedURL(t, "/updated_entry.xml").String()
 	self.T().Log(feedURL)
 	_, err = self.client.UpdateFeed(feedID, &model.FeedModificationRequest{
-		FeedURL: new(feedURL.String()),
+		FeedURL: &feedURL,
 	})
 	self.Require().NoError(err)
 
@@ -1724,10 +1687,8 @@ func (self *TestSuite) TestBlockAuthors(t *testing.T) {
 	feedID := self.createFeedWith(t, model.FeedCreationRequest{
 		BlockAuthors: []string{"Frédéric Guillot"},
 	})
-	entries, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err)
-	self.Require().NotNil(entries)
-	self.Require().Empty(entries.Entries)
+	entries := self.feedEntries(t, feedID)
+	self.Require().Empty(entries)
 }
 
 func (self *TestSuite) TestMarkReadBlockedAuthors(t *testing.T) {
@@ -1736,11 +1697,8 @@ func (self *TestSuite) TestMarkReadBlockedAuthors(t *testing.T) {
 		BlockMarkRead: true,
 	})
 
-	entries, err := self.client.FeedEntries(feedID, nil)
-	self.Require().NoError(err)
-	self.Require().NotNil(entries)
-
-	self.NotEmpty(entries.Entries)
-	self.False(slices.ContainsFunc(entries.Entries,
+	entries := self.feedEntries(t, feedID)
+	self.NotEmpty(entries)
+	self.False(slices.ContainsFunc(entries,
 		func(e *model.Entry) bool { return e.Status != model.EntryStatusRead }))
 }

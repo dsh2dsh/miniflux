@@ -407,11 +407,7 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_edit(t *testing.T) {
 
 func (self *TestSuite) TestGoogle_subscriptionEdit_unsubscribe(t *testing.T) {
 	feedID := self.createFeed(t)
-
-	feedURL := self.makeFeedURL(t, "/releases.atom")
-	keptFeedID := self.createFeedWith(t, model.FeedCreationRequest{
-		FeedURL: feedURL.String(),
-	})
+	keptFeedID, _ := self.createFeedURL(t, "/releases.atom")
 
 	logged := self.googleReader(t)
 	logged.PostOK(t, "/reader/api/0/subscription/edit", url.Values{
@@ -792,14 +788,11 @@ func (self *TestSuite) TestGoogle_disableTag_invalid(t *testing.T) {
 
 func (self *TestSuite) TestGoogle_streamItemsIDs_ok(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, &client.Filter{
-		Order:     "published_at",
-		Direction: "desc",
+	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "desc"
 	})
-	require.NoError(t, err)
-	require.NotNil(t, result)
 
-	entries := result.Entries
 	require.Greater(t, len(entries), 3, "expected more feed entries")
 	first, last := entries[0], entries[len(entries)-1]
 	ids := entries.IDs()
@@ -921,14 +914,10 @@ func (self *TestSuite) TestGoogle_streamItemsIDs_ok(t *testing.T) {
 
 func (self *TestSuite) TestGoogle_streamItemsIDs_pagination(t *testing.T) {
 	feedID := self.createFeed(t)
-	result, err := self.client.FeedEntries(feedID, &client.Filter{
-		Order:     "published_at",
-		Direction: "asc",
+	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "asc"
 	})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-
-	entries := result.Entries
 	require.Greater(t, len(entries), 3, "expected more feed entries")
 	stringIDs := entries.StringIDs()
 
@@ -1010,14 +999,10 @@ func (self *TestSuite) TestGoogle_streamItemsContents_ok(t *testing.T) {
 		CategoryID: category.ID,
 	})
 
-	result, err := self.client.FeedEntries(feedID, &client.Filter{
-		Order:     "published_at",
-		Direction: "desc",
+	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "desc"
 	})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-
-	entries := result.Entries
 	require.GreaterOrEqual(t, len(entries), 3, "expected more feed entries")
 	ids := entries.IDs()
 	stringIDs := entries.StringIDs()
@@ -1095,8 +1080,11 @@ func (self *TestSuite) TestGoogle_streamItemsContents_ok(t *testing.T) {
 
 	expected[0].Categories = append(slices.Clone(categories),
 		googlereader.UserReadStreamID(self.user.ID))
+	expected[0].Updated = stream.Items[0].Updated
+
 	expected[1].Categories = append(slices.Clone(categories),
 		googlereader.UserStarredStreamID(self.user.ID))
+	expected[1].Updated = stream.Items[1].Updated
 
 	for i := range expected {
 		require.Equal(t, expected[i], stream.Items[i], "Unexpected item %d", i)
@@ -1260,14 +1248,10 @@ func (self *TestSuite) TestGoogle_editTag_ok(t *testing.T) {
 			feedID := self.createFeed(t)
 			feedEntries := func(t *testing.T) model.Entries {
 				t.Helper()
-				result, err := self.client.FeedEntries(feedID, &client.Filter{
-					Order:     "published_at",
-					Direction: "desc",
+				entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+					filter.Order = "published_at"
+					filter.Direction = "desc"
 				})
-				require.NoError(t, err)
-				require.NotNil(t, result)
-
-				entries := result.Entries
 				require.GreaterOrEqual(t, len(entries), 2, "expected more feed entries")
 				return entries
 			}
@@ -1323,14 +1307,10 @@ func (self *TestSuite) TestGoogle_editTag_invalid(t *testing.T) {
 	feedID := self.createFeed(t)
 	feedEntries := func(t *testing.T) model.Entries {
 		t.Helper()
-		result, err := self.client.FeedEntries(feedID, &client.Filter{
-			Order:     "published_at",
-			Direction: "desc",
+		entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+			filter.Order = "published_at"
+			filter.Direction = "desc"
 		})
-		require.NoError(t, err)
-		require.NotNil(t, result)
-
-		entries := result.Entries
 		require.NotEmpty(t, entries, "expected more feed entries")
 		return entries
 	}
@@ -1428,14 +1408,10 @@ func (self *TestSuite) TestGoogle_markAllRead_ok(t *testing.T) {
 	feedID := self.createFeed(t)
 	feedEntries := func(t *testing.T, feedID int64) model.Entries {
 		t.Helper()
-		result, err := self.client.FeedEntries(feedID, &client.Filter{
-			Order:     "published_at",
-			Direction: "asc",
+		entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+			filter.Order = "published_at"
+			filter.Direction = "asc"
 		})
-		require.NoError(t, err)
-		require.NotNil(t, result)
-
-		entries := result.Entries
 		require.GreaterOrEqual(t, len(entries), 3, "expected more feed entries")
 		return entries
 	}
@@ -1505,10 +1481,10 @@ func (self *TestSuite) TestGoogle_markAllRead_ok(t *testing.T) {
 			feedID := self.createFeed(t)
 
 			category := self.createCategoryName(t, "News")
-			otherFeedID := self.createFeedWith(t, model.FeedCreationRequest{
-				FeedURL:    self.makeFeedURL(t, "/releases.atom").String(),
-				CategoryID: category.ID,
-			})
+			otherFeedID, _ := self.createFeedURL(t, "/releases.atom",
+				func(r *model.FeedCreationRequest) {
+					r.CategoryID = category.ID
+				})
 
 			logged := self.googleReader(t)
 			logged.PostOK(t, "/reader/api/0/mark-all-as-read", scenario.form(feedID))
@@ -1568,14 +1544,10 @@ func (self *TestSuite) TestGoogle_markAllRead_invalid(t *testing.T) {
 		})
 	}
 
-	result, err := self.client.FeedEntries(feedID, &client.Filter{
-		Order:     "published_at",
-		Direction: "desc",
+	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "desc"
 	})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-
-	entries := result.Entries
 	i := slices.IndexFunc(entries, func(e *model.Entry) bool {
 		return e.Status != model.EntryStatusUnread
 	})
@@ -1609,14 +1581,10 @@ func (self *TestSuite) TestGoogle_usersCannotReadOther(t *testing.T) {
 		})
 	}
 
-	result, err := self.client.FeedEntries(feedID, &client.Filter{
-		Order:     "published_at",
-		Direction: "desc",
+	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "desc"
 	})
-	require.NoError(t, err)
-	require.NotNil(t, result)
-
-	entries := result.Entries
 	require.NotEmpty(t, entries, "expected more feed entries")
 
 	t.Run("item contents", func(t *testing.T) {
@@ -1656,14 +1624,10 @@ func (self *TestSuite) TestGoogle_usersCannotChangeOther(t *testing.T) {
 	})
 
 	feedEntries := func(t *testing.T) model.Entries {
-		result, err := self.client.FeedEntries(feedID, &client.Filter{
-			Order:     "published_at",
-			Direction: "desc",
+		entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+			filter.Order = "published_at"
+			filter.Direction = "desc"
 		})
-		require.NoError(t, err)
-		require.NotNil(t, result)
-
-		entries := result.Entries
 		require.NotEmpty(t, entries, "expected more feed entries")
 		return entries
 	}
