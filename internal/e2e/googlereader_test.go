@@ -540,6 +540,20 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_invalid(t *testing.T) {
 			},
 		},
 		{
+			"unsubscribe from a zero feed ID",
+			url.Values{
+				"ac": {"unsubscribe"},
+				"s":  {googlereader.FeedStreamID(feedID), "feed/0"},
+			},
+		},
+		{
+			"unsubscribe from a negative feed ID",
+			url.Values{
+				"ac": {"unsubscribe"},
+				"s":  {googlereader.FeedStreamID(feedID), "feed/-1"},
+			},
+		},
+		{
 			"unsubscribe from a label",
 			url.Values{
 				"ac": {"unsubscribe"},
