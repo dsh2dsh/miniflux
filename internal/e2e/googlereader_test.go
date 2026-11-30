@@ -967,6 +967,8 @@ func (self *TestSuite) TestGoogle_streamItemsIDs_invalid(t *testing.T) {
 		{"missing stream", url.Values{}},
 		{"invalid stream", url.Values{"s": {"invalid"}}},
 		{"invalid feed ID", url.Values{"s": {"feed/invalid"}}},
+		{"zero feed ID", url.Values{"s": {"feed/0"}}},
+		{"negative feed ID", url.Values{"s": {"feed/-1"}}},
 		{
 			"invalid exclusion",
 			url.Values{

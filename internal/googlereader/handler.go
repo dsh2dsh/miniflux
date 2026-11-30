@@ -459,10 +459,10 @@ func getFeed(ctx context.Context, stream Stream, store *storage.Storage,
 	return store.FeedByID(ctx, userID, id)
 }
 
-// getFeedID returns the ID of a feed stream, and rejects other stream types.
+// getFeedID returns the ID of a feed stream, and rejects invalid feed streams.
 func getFeedID(stream Stream) (int64, error) {
 	feedID, err := strconv.ParseInt(stream.ID, 10, 64)
-	if err != nil || stream.Type != FeedStream {
+	if err != nil || stream.Type != FeedStream || feedID <= 0 {
 		return 0, fmt.Errorf("%w: %s", errInvalidFeedStream, stream)
 	}
 	return feedID, nil
@@ -1176,7 +1176,7 @@ func (h *handler) handleReadStreamHandler(r *http.Request, rm RequestModifiers,
 
 func (h *handler) handleFeedStreamHandler(r *http.Request, rm RequestModifiers,
 ) (*StreamIDResponse, error) {
-	id, err := strconv.ParseInt(rm.Streams[0].ID, 10, 64)
+	id, err := getFeedID(rm.Streams[0])
 	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}

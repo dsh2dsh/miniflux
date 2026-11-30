@@ -88,3 +88,29 @@ func TestGetStreams(t *testing.T) {
 	require.Error(t, err, "Expected an error when one of the streams is invalid")
 	assert.Empty(t, result, "Expected no streams on error")
 }
+
+func TestGetFeedID(t *testing.T) {
+	scenarios := []struct {
+		name        string
+		stream      Stream
+		expected    int64
+		expectError bool
+	}{
+		{"valid feed ID", Stream{Type: FeedStream, ID: "123"}, 123, false},
+		{"zero feed ID", Stream{Type: FeedStream, ID: "0"}, 0, true},
+		{"negative feed ID", Stream{Type: FeedStream, ID: "-1"}, 0, true},
+	}
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			feedID, err := getFeedID(scenario.stream)
+
+			if scenario.expectError {
+				require.Error(t, err, "Expected an error")
+				return
+			}
+
+			require.NoError(t, err, "Unexpected error")
+			assert.Equal(t, scenario.expected, feedID, "Unexpected feed ID")
+		})
+	}
+}

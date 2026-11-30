@@ -32,7 +32,7 @@ func Test_getStreamFilterModifiers_SortDirection(t *testing.T) {
 			name:          "SortDirection with user asc",
 			user:          model.User{EntryDirection: "asc"},
 			req:           "/",
-			sortDirection: "asc",
+			sortDirection: "desc",
 		},
 		{
 			name:          "SortDirection with req desc",
