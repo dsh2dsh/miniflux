@@ -3,7 +3,10 @@
 package e2e
 
 import (
+	"cmp"
 	"encoding/json/jsontext"
+	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -288,6 +291,7 @@ func (self *TestSuite) TestFever_postSelectors(t *testing.T) {
 		"favicons",
 		"unread_item_ids",
 		"saved_item_ids",
+		"items",
 	}
 
 	// Fever clients send the selector in the URL and the API key as POST data.
@@ -298,6 +302,153 @@ func (self *TestSuite) TestFever_postSelectors(t *testing.T) {
 			var result map[string]jsontext.Value
 			fv.decodeAuthenticatedJSON(t, status, body, &result)
 			assert.Contains(t, result, name, "Expected the %s member", name)
+		})
+	}
+}
+
+func (self *TestSuite) TestFever_items_ok(t *testing.T) {
+	feedID := self.createFeed(t)
+	entries := self.feedEntries(t, feedID)
+	require.GreaterOrEqual(t, len(entries), 2, "expected more feed entries")
+	ids := entries.IDs()
+
+	require.NoError(t, self.client.UpdateEntries(ids[0:1], model.EntryStatusRead))
+	require.NoError(t, self.client.UpdateEntriesStarred(ids[1:2], true))
+
+	var result fever.ItemsResponse
+	fv := self.fever(t)
+	fv.GetJSON(t, url.Values{"items": {""}}, &result)
+
+	require.Equal(t, len(entries), result.Total, "Unexpected total_items")
+	require.Len(t, result.Items, min(50, len(entries)),
+		"Unexpected count of items")
+
+	entries = entries[:50]
+	expected := make(fever.Items, len(entries))
+	for i, entry := range entries {
+		expected[i] = fever.Item{
+			ID:        entry.ID,
+			FeedID:    feedID,
+			Title:     entry.Title,
+			Author:    entry.Author,
+			HTML:      entry.Content,
+			URL:       entry.URL,
+			CreatedAt: entry.Date.Unix(),
+		}
+	}
+
+	expected[0].IsRead = 1
+	expected[1].IsSaved = 1
+	slices.SortFunc(expected, func(a, b fever.Item) int {
+		return cmp.Compare(a.ID, b.ID)
+	})
+
+	for i := range expected {
+		require.Equal(t, expected[i], result.Items[i], "Unexpected item %d", i)
+	}
+}
+
+func (self *TestSuite) TestFever_items_params(t *testing.T) {
+	feedID := self.createFeed(t)
+	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "asc"
+	})
+	require.GreaterOrEqual(t, len(entries), 2, "expected more feed entries")
+
+	oldest := entries.IDs()
+	newest := entries.IDs()
+	slices.Reverse(newest)
+
+	scenarios := []struct {
+		name     string
+		params   url.Values
+		expected []int64
+	}{
+		{"no argument returns the oldest items first", nil, oldest[:50]},
+		{
+			"since_id returns the newer items, oldest first",
+			url.Values{"since_id": {strconv.FormatInt(oldest[0], 10)}},
+			oldest[1:51],
+		},
+		{
+			"since_id=0 returns the oldest items first",
+			url.Values{"since_id": {"0"}},
+			oldest[:50],
+		},
+		{
+			"since_id of the newest item returns nothing",
+			url.Values{"since_id": {strconv.FormatInt(newest[0], 10)}},
+			nil,
+		},
+		{
+			"max_id returns the older items, newest first",
+			url.Values{"max_id": {strconv.FormatInt(newest[0], 10)}},
+			newest[1:51],
+		},
+		{
+			"max_id=0 returns the newest items first",
+			url.Values{"max_id": {"0"}},
+			newest[:50],
+		},
+		{
+			"max_id of the oldest item returns nothing",
+			url.Values{"max_id": {strconv.FormatInt(oldest[0], 10)}},
+			nil,
+		},
+		{
+			"with_ids returns the items, oldest first",
+			url.Values{
+				"with_ids": {fever.JointItemIDs([]int64{newest[0], oldest[0]})},
+			},
+			[]int64{oldest[0], newest[0]},
+		},
+		{
+			"with_ids ignores spaces",
+			url.Values{"with_ids": {fmt.Sprintf("%d, %d", newest[0], oldest[0])}},
+			[]int64{oldest[0], newest[0]},
+		},
+		{
+			"with_ids ignores invalid IDs",
+			url.Values{
+				"with_ids": {strconv.FormatInt(oldest[0], 10) + ",invalid"},
+			},
+			[]int64{oldest[0]},
+		},
+		{
+			"since_id takes precedence over max_id",
+			url.Values{
+				"since_id": {strconv.FormatInt(oldest[0], 10)},
+				"max_id":   {strconv.FormatInt(oldest[0], 10)},
+			},
+			oldest[1:51],
+		},
+		{
+			"max_id takes precedence over with_ids",
+			url.Values{
+				"max_id":   {strconv.FormatInt(newest[0], 10)},
+				"with_ids": {strconv.FormatInt(newest[0], 10)},
+			},
+			newest[1:51],
+		},
+	}
+
+	fv := self.fever(t)
+
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			query := url.Values{"items": {""}}
+			maps.Copy(query, scenario.params)
+
+			var result fever.ItemsResponse
+			fv.GetJSON(t, query, &result)
+
+			require.Equal(t, len(entries), result.Total, "Unexpected total_items")
+			require.NotNil(t, result.Items, "Unexpected items")
+			require.Len(t, result.Items, min(50, len(scenario.expected)),
+				"Unexpected count of items")
+			assert.Equal(t, scenario.expected, result.Items.IDs(),
+				"Unexpected item IDs")
 		})
 	}
 }

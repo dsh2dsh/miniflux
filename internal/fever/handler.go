@@ -235,13 +235,14 @@ Three optional arguments control determine the items included in the response.
 	(added in API version 2)
 */
 func (h *handler) handleItems(w http.ResponseWriter, r *http.Request,
-) (*itemsResponse, error) {
+) (*ItemsResponse, error) {
 	ctx := r.Context()
 	userID := request.UserID(r)
 	log := logging.FromContext(ctx).With(
 		slog.Int64("user_id", userID))
 
 	builder := h.store.NewEntryQueryBuilder(userID).
+		WithContent(true).
 		WithoutStatus(model.EntryStatusRemoved).
 		WithLimit(50)
 
@@ -282,7 +283,7 @@ func (h *handler) handleItems(w http.ResponseWriter, r *http.Request,
 		return err
 	})
 
-	result := &itemsResponse{}
+	result := &ItemsResponse{}
 	g.Go(func() (err error) {
 		result.Total, err = h.store.NewEntryQueryBuilder(userID).
 			WithoutStatus(model.EntryStatusRemoved).
@@ -294,7 +295,7 @@ func (h *handler) handleItems(w http.ResponseWriter, r *http.Request,
 		return nil, response.WrapServerError(err)
 	}
 
-	result.Items = make([]item, len(entries))
+	result.Items = make(Items, len(entries))
 	for i, entry := range entries {
 		var isRead int
 		if entry.Status == model.EntryStatusRead {
@@ -306,7 +307,7 @@ func (h *handler) handleItems(w http.ResponseWriter, r *http.Request,
 			isSaved = 1
 		}
 
-		result.Items[i] = item{
+		result.Items[i] = Item{
 			ID:     entry.ID,
 			FeedID: entry.FeedID,
 			Title:  entry.Title,

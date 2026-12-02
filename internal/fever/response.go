@@ -67,11 +67,11 @@ type FaviconsResponse struct {
 	Favicons []Favicon `json:"favicons"`
 }
 
-type itemsResponse struct {
+type ItemsResponse struct {
 	BaseResponse
 
-	Items []item `json:"items"`
-	Total int    `json:"total_items"`
+	Items Items `json:"items"`
+	Total int   `json:"total_items"`
 }
 
 type UnreadResponse struct {
@@ -106,7 +106,7 @@ type Feed struct {
 	LastUpdated int64  `json:"last_updated_on_time"`
 }
 
-type item struct {
+type Item struct {
 	ID        int64  `json:"id"`
 	FeedID    int64  `json:"feed_id"`
 	Title     string `json:"title"`
@@ -116,6 +116,20 @@ type item struct {
 	IsSaved   int    `json:"is_saved"`
 	IsRead    int    `json:"is_read"`
 	CreatedAt int64  `json:"created_on_time"`
+}
+
+type Items []Item
+
+func (self Items) IDs() []int64 {
+	if len(self) == 0 {
+		return nil
+	}
+
+	ids := make([]int64, len(self))
+	for i, e := range self {
+		ids[i] = e.ID
+	}
+	return ids
 }
 
 type Favicon struct {
