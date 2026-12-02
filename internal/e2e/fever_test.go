@@ -599,3 +599,148 @@ func (self *TestSuite) TestFever_markAll(t *testing.T) {
 	unread = self.feedEntries(t, feedID, newestFirst, unreadOnly)
 	require.Empty(t, unread)
 }
+
+func (self *TestSuite) TestFever_usersCannotReadOther(t *testing.T) {
+	feedID := self.createFeed(t)
+	entries := self.feedEntries(t, feedID)
+	require.GreaterOrEqual(t, len(entries), 3, "expected more feed entries")
+
+	intruder, otherClient := self.makeRandomUser(t)
+	t.Cleanup(func() {
+		t.Helper()
+		require.NoError(t, self.admin.DeleteUser(intruder.ID))
+	})
+	intruder, fv := self.feverUser(t, intruder, otherClient)
+
+	itemScenarios := []struct {
+		name   string
+		params url.Values
+	}{
+		{"oldest items", nil},
+		{"most recent items", url.Values{"max_id": {"0"}}},
+		{
+			"items with the IDs of the other user",
+			url.Values{"with_ids": {fever.JointItemIDs(entries[:3].IDs())}},
+		},
+	}
+
+	for _, scenario := range itemScenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			query := url.Values{"items": {""}}
+			maps.Copy(query, scenario.params)
+
+			var result fever.ItemsResponse
+			fv.GetJSON(t, query, &result)
+			assert.Zero(t, result.Total, "Expected no item")
+			assert.Empty(t, result.Items, "Expected no item")
+		})
+	}
+
+	t.Run("unread item IDs", func(t *testing.T) {
+		var result fever.UnreadResponse
+		fv.GetJSON(t, url.Values{"unread_item_ids": {""}}, &result)
+		assert.Empty(t, result.ItemIDs, "Expected no unread item")
+	})
+
+	t.Run("saved item IDs", func(t *testing.T) {
+		var result fever.SavedResponse
+		fv.GetJSON(t, url.Values{"saved_item_ids": {""}}, &result)
+		assert.Empty(t, result.ItemIDs, "Expected no saved item")
+	})
+
+	t.Run("feeds", func(t *testing.T) {
+		var result fever.FeedsResponse
+		fv.GetJSON(t, url.Values{"feeds": {""}}, &result)
+		assert.Empty(t, result.Feeds, "Expected no feeds")
+		assert.Empty(t, result.FeedsGroups, "Expected no feeds_groups")
+	})
+
+	t.Run("groups", func(t *testing.T) {
+		categories := R(t).NoError2(otherClient.Categories())
+
+		expected := make([]fever.Group, len(categories))
+		for i, category := range categories {
+			expected[i] = fever.Group{ID: category.ID, Title: category.Title}
+		}
+
+		var result fever.GroupsResponse
+		fv.GetJSON(t, url.Values{"groups": {""}}, &result)
+		assert.Equal(t, expected, result.Groups, "Unexpected groups")
+		assert.Empty(t, result.FeedsGroups, "Expected no feeds_groups")
+	})
+
+	t.Run("favicons", func(t *testing.T) {
+		var result fever.FaviconsResponse
+		fv.GetJSON(t, url.Values{"favicons": {""}}, &result)
+		assert.Empty(t, result.Favicons, "Expected no favicons")
+	})
+}
+
+func (self *TestSuite) TestFever_usersCannotChangeOther(t *testing.T) {
+	feedID := self.createFeed(t)
+	feed := R(t).NoError2(self.client.Feed(feedID))
+
+	entries := self.feedEntries(t, feedID)
+	require.GreaterOrEqual(t, len(entries), 2, "expected more feed entries")
+	now := time.Now().Unix()
+
+	ids := entries.IDs()
+	require.NoError(t, self.client.UpdateEntriesStarred(ids[1:2], true))
+
+	entries = self.feedEntries(t, feedID)
+	require.GreaterOrEqual(t, len(entries), 2, "expected more feed entries")
+	ids = entries.IDs()
+
+	intruder, otherClient := self.makeRandomUser(t)
+	t.Cleanup(func() {
+		t.Helper()
+		require.NoError(t, self.admin.DeleteUser(intruder.ID))
+	})
+	intruder, fv := self.feverUser(t, intruder, otherClient)
+
+	scenarios := []struct {
+		name string
+		send func(t *testing.T)
+	}{
+		{
+			"mark an item as read",
+			func(t *testing.T) { fv.MarkItem(t, ids[0], "read") },
+		},
+		{
+			"mark an item as saved",
+			func(t *testing.T) { fv.MarkItem(t, ids[0], "saved") },
+		},
+		{
+			"mark a saved item as unsaved",
+			func(t *testing.T) { fv.MarkItem(t, ids[1], "unsaved") },
+		},
+		{
+			"mark the feed as read",
+			func(t *testing.T) { fv.MarkRead(t, "feed", feedID, now) },
+		},
+		{
+			"mark the group as read",
+			func(t *testing.T) { fv.MarkRead(t, "group", feed.Category.ID, now) },
+		},
+		{
+			"mark all items as read before now",
+			func(t *testing.T) { fv.MarkRead(t, "group", 0, now) },
+		},
+		{
+			"mark all items as read",
+			func(t *testing.T) { fv.MarkRead(t, "group", 0, 0) },
+		},
+	}
+
+	// The scenarios share the data of the owner, so the first change stops the
+	// test.
+	for _, scenario := range scenarios {
+		require.True(t, t.Run(scenario.name, func(t *testing.T) {
+			scenario.send(t)
+
+			for i, entry := range self.feedEntries(t, feedID) {
+				require.Equal(t, entries[i], entry, "Unexpected item %d", i)
+			}
+		}), "test failed")
+	}
+}
