@@ -202,6 +202,20 @@ func (self *TestSuite) TestFever_groups_withoutFeeds(t *testing.T) {
 	assert.Empty(t, result.FeedsGroups, "Expected an empty feeds_groups array")
 }
 
+func (self *TestSuite) TestFever_groups_withoutCategories(t *testing.T) {
+	categories := R(t).NoError2(self.client.Categories())
+	for _, category := range categories {
+		require.NoError(t, self.client.DeleteCategory(category.ID))
+	}
+
+	var result fever.GroupsResponse
+	fv := self.fever(t)
+	fv.GetJSON(t, url.Values{"groups": {""}}, &result)
+
+	assert.Empty(t, result.Groups, "Expected an empty groups array")
+	assert.NotNil(t, result.Groups, "Expected not null groups")
+}
+
 func (self *TestSuite) TestFever_feeds_ok(t *testing.T) {
 	feedID := self.createFeed(t)
 	feed := R(t).NoError2(self.client.Feed(feedID))
@@ -234,10 +248,13 @@ func (self *TestSuite) TestFever_feeds_withoutFeeds(t *testing.T) {
 	fv.GetJSON(t, url.Values{"feeds": {""}}, &result)
 
 	assert.Empty(t, result.Feeds, "Expected an empty feeds array")
+	assert.NotNil(t, result.Feeds, "Expected not null feeds")
+
 	assert.Empty(t, result.FeedsGroups, "Expected an empty feeds_groups array")
+	assert.NotNil(t, result.FeedsGroups, "Expected not null feeds_groups")
 }
 
-func (self *TestSuite) TestFever_favicons(t *testing.T) {
+func (self *TestSuite) TestFever_favicons_ok(t *testing.T) {
 	feedID := self.createFeed(t)
 	icon := R(t).NoError2(self.client.FeedIcon(feedID))
 
@@ -251,6 +268,15 @@ func (self *TestSuite) TestFever_favicons(t *testing.T) {
 	prefix, _, _ := strings.Cut(result.Favicons[0].Data, ",")
 	assert.Equal(t, "image/x-icon;base64", prefix,
 		"Expected PNG data with a MIME type prefix")
+}
+
+func (self *TestSuite) TestFever_favicons_withoutIcons(t *testing.T) {
+	var result fever.FaviconsResponse
+	fv := self.fever(t)
+	fv.GetJSON(t, url.Values{"favicons": {""}}, &result)
+
+	assert.Empty(t, result.Favicons, "Expected an empty favicons array")
+	assert.NotNil(t, result.Favicons, "Expected not null favicons")
 }
 
 func (self *TestSuite) TestFever_itemIDs(t *testing.T) {
