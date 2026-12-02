@@ -4,9 +4,9 @@
 package fever
 
 import (
-	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 
 	"golang.org/x/sync/errgroup"
@@ -403,7 +403,7 @@ func (h *handler) handleWriteItems(w http.ResponseWriter, r *http.Request,
 
 	entryID := request.FormInt64Value(r, "id")
 	if entryID <= 0 {
-		return nil, response.WrapBadRequest(fmt.Errorf("invalid id=%v", entryID))
+		return new(newBaseResponse()), nil
 	}
 
 	entry, err := h.store.NewEntryQueryBuilder(userID).
@@ -471,7 +471,7 @@ func (h *handler) handleWriteFeeds(w http.ResponseWriter, r *http.Request,
 	log.Debug("[Fever] Mark feed as read before a given date")
 
 	if feedID <= 0 {
-		return nil, response.WrapBadRequest(fmt.Errorf("invalid id=%v", feedID))
+		return new(newBaseResponse()), nil
 	}
 
 	_, err := h.store.MarkFeedAsRead(ctx, userID, feedID, before)
@@ -489,9 +489,12 @@ before=? where ? is replaced with the Unix timestamp of the the local client’s
 */
 func (h *handler) handleWriteGroups(w http.ResponseWriter, r *http.Request,
 ) (*BaseResponse, error) {
-	groupID := request.FormInt64Value(r, "id")
-	if groupID < 0 {
-		return nil, response.WrapBadRequest(fmt.Errorf("invalid id=%v", groupID))
+	// Group 0 marks every item as read, so it must be requested explicitly: a
+	// missing or invalid group ID changes nothing, as Fever has no error
+	// response.
+	groupID, err := strconv.ParseInt(r.FormValue("id"), 10, 64)
+	if err != nil || groupID < 0 {
+		return new(newBaseResponse()), nil
 	}
 
 	userID := request.UserID(r)
@@ -504,7 +507,6 @@ func (h *handler) handleWriteGroups(w http.ResponseWriter, r *http.Request,
 		slog.Int64("group_id", groupID),
 		slog.Time("before_ts", before))
 
-	var err error
 	switch {
 	case groupID == 0 && beforeValue <= 0:
 		log.Debug("[Fever] Mark all items as read")

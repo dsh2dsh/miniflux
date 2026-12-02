@@ -636,6 +636,100 @@ func (self *TestSuite) TestFever_markAll(t *testing.T) {
 	require.Empty(t, unread)
 }
 
+func (self *TestSuite) TestFever_markInvalid(t *testing.T) {
+	feedID := self.createFeed(t)
+	entries := self.feedEntries(t, feedID)
+	require.NotEmpty(t, entries, "expected more feed entries")
+	now := strconv.FormatInt(time.Now().Unix(), 10)
+
+	scenarios := []struct {
+		name   string
+		params url.Values
+	}{
+		{"item without ID", url.Values{"mark": {"item"}, "as": {"read"}}},
+		{
+			"item with ID 0",
+			url.Values{"mark": {"item"}, "as": {"read"}, "id": {"0"}},
+		},
+		{
+			"item with a negative ID",
+			url.Values{"mark": {"item"}, "as": {"read"}, "id": {"-1"}},
+		},
+		{
+			"item with an invalid ID",
+			url.Values{"mark": {"item"}, "as": {"read"}, "id": {"invalid"}},
+		},
+		{
+			"feed without ID",
+			url.Values{"mark": {"feed"}, "as": {"read"}, "before": {now}},
+		},
+		{
+			"feed with ID 0",
+			url.Values{
+				"mark":   {"feed"},
+				"as":     {"read"},
+				"id":     {"0"},
+				"before": {now},
+			},
+		},
+		{
+			"feed with a negative ID",
+			url.Values{
+				"mark":   {"feed"},
+				"as":     {"read"},
+				"id":     {"-1"},
+				"before": {now},
+			},
+		},
+		{
+			"feed with an invalid ID",
+			url.Values{
+				"mark":   {"feed"},
+				"as":     {"read"},
+				"id":     {"invalid"},
+				"before": {now},
+			},
+		},
+		{
+			"group without ID",
+			url.Values{"mark": {"group"}, "as": {"read"}, "before": {now}},
+		},
+		{
+			"group with a negative ID",
+			url.Values{
+				"mark":   {"group"},
+				"as":     {"read"},
+				"id":     {"-1"},
+				"before": {now},
+			},
+		},
+		{
+			"group with an invalid ID",
+			url.Values{
+				"mark":   {"group"},
+				"as":     {"read"},
+				"id":     {"invalid"},
+				"before": {now},
+			},
+		},
+	}
+
+	fv := self.fever(t)
+
+	for _, scenario := range scenarios {
+		require.True(t, t.Run(scenario.name, func(t *testing.T) {
+			// Fever has no error response: the request gets the authenticated
+			// response and changes nothing.
+			var result fever.BaseResponse
+			fv.PostJSON(t, scenario.params, &result)
+
+			for i, entry := range self.feedEntries(t, feedID) {
+				require.Equal(t, entries[i], entry, "Unexpected item %d", i)
+			}
+		}), "%s failed", scenario.name)
+	}
+}
+
 func (self *TestSuite) TestFever_usersCannotReadOther(t *testing.T) {
 	feedID := self.createFeed(t)
 	entries := self.feedEntries(t, feedID)
