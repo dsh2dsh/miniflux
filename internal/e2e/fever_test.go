@@ -452,3 +452,150 @@ func (self *TestSuite) TestFever_items_params(t *testing.T) {
 		})
 	}
 }
+
+func (self *TestSuite) TestFever_markItem(t *testing.T) {
+	feedID := self.createFeed(t)
+	entries := self.feedEntries(t, feedID)
+	require.NotEmpty(t, entries, "expected more feed entries")
+	entryID := entries[0].ID
+
+	// The steps share the entry, so each one starts from the state left by the
+	// previous one.
+	steps := []struct {
+		as      string
+		status  string
+		starred bool
+	}{
+		{"read", model.EntryStatusRead, false},
+		{"unread", model.EntryStatusUnread, false},
+		{"saved", model.EntryStatusUnread, true},
+		{"saved", model.EntryStatusUnread, true},
+		{"unsaved", model.EntryStatusUnread, false},
+		{"unsaved", model.EntryStatusUnread, false},
+		{"unknown", model.EntryStatusUnread, false},
+		{"", model.EntryStatusUnread, false},
+	}
+
+	fv := self.fever(t)
+
+	for i, step := range steps {
+		name := fmt.Sprintf("step %d as=%q", i+1, step.as)
+		require.True(t, t.Run(name, func(t *testing.T) {
+			fv.MarkItem(t, entryID, step.as)
+			entry := R(t).NoError2(self.client.Entry(entryID))
+			require.Equal(t, step.status, entry.Status, "Unexpected entry status")
+			require.Equal(t, step.starred, entry.Starred, "Unexpected entry starred")
+			entries[0] = entry
+		}), "test failed")
+	}
+
+	// Only the marked entry changed
+	for i, entry := range self.feedEntries(t, feedID) {
+		require.Equal(t, entries[i], entry, "Unexpected entry item %d", i)
+	}
+}
+
+func (self *TestSuite) TestFever_markFeed(t *testing.T) {
+	feedID := self.createFeed(t)
+	newestFirst := func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "desc"
+	}
+	entries := self.feedEntries(t, feedID, newestFirst)
+	require.GreaterOrEqual(t, len(entries), 3, "expected more feed entries")
+
+	// Without before, the timestamp is 0 and no entry is older.
+	fv := self.fever(t)
+	fv.MarkRead(t, "feed", feedID, 0)
+
+	for i, entry := range self.feedEntries(t, feedID, newestFirst) {
+		require.Equal(t, entries[i], entry, "Unexpected entry item %d", i)
+	}
+
+	fv.MarkRead(t, "feed", feedID, entries[2].Date.Unix())
+
+	unreadOnly := func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "desc"
+		filter.Status = model.EntryStatusUnread
+	}
+	unread := self.feedEntries(t, feedID, newestFirst, unreadOnly)
+	require.Len(t, unread, 3)
+
+	for i, entry := range unread {
+		require.Equal(t, entries[i], entry, "Unexpected entry item %d", i)
+	}
+}
+
+func (self *TestSuite) TestFever_markGroup(t *testing.T) {
+	category := self.createCategoryName(t, "Fever Group")
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
+		FeedURL:    self.cfg.FeedURL,
+		CategoryID: category.ID,
+	})
+
+	newestFirst := func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "desc"
+	}
+	entries := self.feedEntries(t, feedID, newestFirst)
+	require.GreaterOrEqual(t, len(entries), 3, "expected more feed entries")
+
+	// Without before, the timestamp is 0 and no entry is older.
+	fv := self.fever(t)
+	fv.MarkRead(t, "group", category.ID, 0)
+
+	for i, entry := range self.feedEntries(t, feedID, newestFirst) {
+		require.Equal(t, entries[i], entry, "Unexpected entry item %d", i)
+	}
+
+	fv.MarkRead(t, "group", category.ID, entries[2].Date.Unix())
+
+	unreadOnly := func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "desc"
+		filter.Status = model.EntryStatusUnread
+	}
+	unread := self.feedEntries(t, feedID, newestFirst, unreadOnly)
+	require.Len(t, unread, 3)
+
+	for i, entry := range unread {
+		require.Equal(t, entries[i], entry, "Unexpected entry item %d", i)
+	}
+}
+
+func (self *TestSuite) TestFever_markAll(t *testing.T) {
+	category := self.createCategoryName(t, "Fever Group")
+	feedID := self.createFeedWith(t, model.FeedCreationRequest{
+		FeedURL:    self.cfg.FeedURL,
+		CategoryID: category.ID,
+	})
+
+	newestFirst := func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "desc"
+	}
+	entries := self.feedEntries(t, feedID, newestFirst)
+	require.GreaterOrEqual(t, len(entries), 3, "expected more feed entries")
+
+	// Group 0 is the "Kindling" super group, which contains every feed.
+	fv := self.fever(t)
+	fv.MarkRead(t, "group", 0, entries[2].Date.Unix())
+
+	unreadOnly := func(filter *client.Filter) {
+		filter.Order = "published_at"
+		filter.Direction = "desc"
+		filter.Status = model.EntryStatusUnread
+	}
+	unread := self.feedEntries(t, feedID, newestFirst, unreadOnly)
+	require.Len(t, unread, 3)
+
+	for i, entry := range unread {
+		require.Equal(t, entries[i], entry, "Unexpected entry item %d", i)
+	}
+
+	// Without before, every entry is marked as read.
+	fv.MarkRead(t, "group", 0, 0)
+	unread = self.feedEntries(t, feedID, newestFirst, unreadOnly)
+	require.Empty(t, unread)
+}

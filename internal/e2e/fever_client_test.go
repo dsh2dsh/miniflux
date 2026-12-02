@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -158,6 +159,44 @@ func (self *feverClient) RequireAuthFailure(t *testing.T, status int,
 	require.Equal(t, feverAPIVersion, result.Version,
 		"Expected an failure for API version %d", feverAPIVersion)
 	require.Zero(t, result.Authenticated, "Expected an authenticated failure")
+}
+
+// MarkItem sends a mark=item request with the given sender and requires the
+// authenticated response. An empty as is left out of the request.
+func (self *feverClient) MarkItem(t *testing.T, entryID int64, as string) {
+	t.Helper()
+
+	params := url.Values{
+		"mark": {"item"},
+		"id":   {strconv.FormatInt(entryID, 10)},
+	}
+	if as != "" {
+		params.Set("as", as)
+	}
+
+	var result fever.BaseResponse
+	self.GetJSON(t, params, &result)
+}
+
+// MarkRead sends a mark=feed or mark=group request as POST data and requires
+// the authenticated response. A zero before is left out of the request.
+func (self *feverClient) MarkRead(t *testing.T, mark string, id,
+	before int64,
+) {
+	t.Helper()
+
+	params := url.Values{
+		"mark": {mark},
+		"as":   {"read"},
+		"id":   {strconv.FormatInt(id, 10)},
+	}
+
+	if before != 0 {
+		params.Set("before", strconv.FormatInt(before, 10))
+	}
+
+	var result fever.BaseResponse
+	self.PostJSON(t, params, &result)
 }
 
 func joinFeverIDsLike(stringIDs string, ids []int64) string {
