@@ -1275,6 +1275,28 @@ func (self *TestSuite) TestGoogle_editTag_ok(t *testing.T) {
 			false,
 		},
 		{
+			"add read and remove kept-unread",
+			unread,
+			false,
+			url.Values{
+				"a": {googlereader.ReadStreamID()},
+				"r": {googlereader.KeptUnreadStreamID()},
+			},
+			read,
+			false,
+		},
+		{
+			"add kept-unread and remove read",
+			read,
+			false,
+			url.Values{
+				"a": {googlereader.KeptUnreadStreamID()},
+				"r": {googlereader.ReadStreamID()},
+			},
+			unread,
+			false,
+		},
+		{
 			"add starred",
 			unread,
 			false,
