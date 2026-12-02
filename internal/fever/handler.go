@@ -246,6 +246,10 @@ func (h *handler) handleItems(w http.ResponseWriter, r *http.Request,
 		WithoutStatus(model.EntryStatusRemoved).
 		WithLimit(50)
 
+		// A with_ids list without valid IDs selects no item, rather than every
+		// item.
+	selectsNoItem := false
+
 	switch {
 	case request.HasQueryParam(r, "since_id"):
 		sinceID := request.QueryInt64Param(r, "since_id", 0)
@@ -267,8 +271,12 @@ func (h *handler) handleItems(w http.ResponseWriter, r *http.Request,
 		builder.WithSorting("id", "DESC")
 	case request.HasQueryParam(r, "with_ids"):
 		csvItemIDs := request.QueryStringParam(r, "with_ids", "")
-		if csvItemIDs != "" {
-			builder.WithEntryIDs(ParseItemIDs(csvItemIDs))
+		if csvItemIDs == "" {
+			selectsNoItem = true
+		} else {
+			ids := ParseItemIDs(csvItemIDs)
+			selectsNoItem = len(ids) == 0
+			builder.WithEntryIDs(ids)
 		}
 		builder.WithSorting("id", "ASC")
 	default:
@@ -278,10 +286,12 @@ func (h *handler) handleItems(w http.ResponseWriter, r *http.Request,
 
 	g, ctx := errgroup.WithContext(ctx)
 	var entries model.Entries
-	g.Go(func() (err error) {
-		entries, err = builder.GetEntries(ctx)
-		return err
-	})
+	if !selectsNoItem {
+		g.Go(func() (err error) {
+			entries, err = builder.GetEntries(ctx)
+			return err
+		})
+	}
 
 	result := &ItemsResponse{}
 	g.Go(func() (err error) {

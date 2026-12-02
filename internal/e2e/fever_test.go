@@ -442,6 +442,16 @@ func (self *TestSuite) TestFever_items_params(t *testing.T) {
 			[]int64{oldest[0]},
 		},
 		{
+			"with_ids without IDs returns nothing",
+			url.Values{"with_ids": {""}},
+			nil,
+		},
+		{
+			"with_ids without valid IDs returns nothing",
+			url.Values{"with_ids": {"invalid,0,-1"}},
+			nil,
+		},
+		{
 			"since_id takes precedence over max_id",
 			url.Values{
 				"since_id": {strconv.FormatInt(oldest[0], 10)},
