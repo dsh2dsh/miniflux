@@ -548,6 +548,18 @@ func (self *FeedModificationRequest) Patch(feed *Feed) {
 // Feeds is a list of feed
 type Feeds []*Feed
 
+func (self Feeds) IDs() []int64 {
+	if len(self) == 0 {
+		return nil
+	}
+
+	ids := make([]int64, len(self))
+	for i, e := range self {
+		ids[i] = e.ID
+	}
+	return ids
+}
+
 type FeedRefreshed struct {
 	Created Entries
 	Updated Entries

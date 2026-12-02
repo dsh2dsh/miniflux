@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
 	"golang.org/x/sync/errgroup"
@@ -83,7 +81,7 @@ The “Sparks” super group is not included in this response and is composed of
 is_spark equal to 1.
 */
 func (h *handler) handleGroups(w http.ResponseWriter, r *http.Request,
-) (*groupsResponse, error) {
+) (*GroupsResponse, error) {
 	ctx := r.Context()
 	userID := request.UserID(r)
 	logging.FromContext(ctx).Debug("[Fever] Fetching groups",
@@ -99,9 +97,9 @@ func (h *handler) handleGroups(w http.ResponseWriter, r *http.Request,
 		return nil, response.WrapServerError(err)
 	}
 
-	result := &groupsResponse{Groups: make([]group, len(categories))}
+	result := &GroupsResponse{Groups: make([]Group, len(categories))}
 	for i, category := range categories {
-		result.Groups[i] = group{ID: category.ID, Title: category.Title}
+		result.Groups[i] = Group{ID: category.ID, Title: category.Title}
 	}
 
 	result.FeedsGroups = h.buildFeedGroups(feeds)
@@ -134,7 +132,7 @@ should be limited to feeds with an is_spark equal to 0.
 For the “Sparks” super group the items should be limited to feeds with an is_spark equal to 1.
 */
 func (h *handler) handleFeeds(w http.ResponseWriter, r *http.Request,
-) (*feedsResponse, error) {
+) (*FeedsResponse, error) {
 	ctx := r.Context()
 	userID := request.UserID(r)
 	logging.FromContext(ctx).Debug("[Fever] Fetching feeds",
@@ -145,9 +143,9 @@ func (h *handler) handleFeeds(w http.ResponseWriter, r *http.Request,
 		return nil, response.WrapServerError(err)
 	}
 
-	result := &feedsResponse{Feeds: make([]feed, len(feeds))}
+	result := &FeedsResponse{Feeds: make([]Feed, len(feeds))}
 	for i, f := range feeds {
-		subscription := feed{
+		subscription := Feed{
 			ID:          f.ID,
 			Title:       f.Title,
 			URL:         f.FeedURL,
@@ -187,7 +185,7 @@ A PHP/HTML example:
 	echo '<img src="data:'.$favicon['data'].'">';
 */
 func (h *handler) handleFavicons(w http.ResponseWriter, r *http.Request,
-) (*faviconsResponse, error) {
+) (*FaviconsResponse, error) {
 	ctx := r.Context()
 	userID := request.UserID(r)
 	logging.FromContext(ctx).Debug("[Fever] Fetching favicons",
@@ -198,9 +196,9 @@ func (h *handler) handleFavicons(w http.ResponseWriter, r *http.Request,
 		return nil, response.WrapServerError(err)
 	}
 
-	result := &faviconsResponse{Favicons: make([]favicon, len(icons))}
+	result := &FaviconsResponse{Favicons: make([]Favicon, len(icons))}
 	for i, icon := range icons {
-		result.Favicons[i] = favicon{ID: icon.ID, Data: icon.DataURL()}
+		result.Favicons[i] = Favicon{ID: icon.ID, Data: icon.DataURL()}
 	}
 	result.SetCommonValues()
 	return result, nil
@@ -269,13 +267,7 @@ func (h *handler) handleItems(w http.ResponseWriter, r *http.Request,
 	case request.HasQueryParam(r, "with_ids"):
 		csvItemIDs := request.QueryStringParam(r, "with_ids", "")
 		if csvItemIDs != "" {
-			var itemIDs []int64
-			for strItemID := range strings.SplitSeq(csvItemIDs, ",") {
-				strItemID = strings.TrimSpace(strItemID)
-				itemID, _ := strconv.ParseInt(strItemID, 10, 64)
-				itemIDs = append(itemIDs, itemID)
-			}
-			builder.WithEntryIDs(itemIDs)
+			builder.WithEntryIDs(ParseItemIDs(csvItemIDs))
 		}
 		builder.WithSorting("id", "ASC")
 	default:
@@ -341,7 +333,7 @@ A request with the unread_item_ids argument will return one additional member:
 	unread_item_ids (string/comma-separated list of positive integers)
 */
 func (h *handler) handleUnreadItems(w http.ResponseWriter, r *http.Request,
-) (*unreadResponse, error) {
+) (*UnreadResponse, error) {
 	ctx := r.Context()
 	userID := request.UserID(r)
 	logging.FromContext(ctx).Debug("[Fever] Fetching unread items",
@@ -354,12 +346,7 @@ func (h *handler) handleUnreadItems(w http.ResponseWriter, r *http.Request,
 		return nil, response.WrapServerError(err)
 	}
 
-	itemIDs := make([]string, len(rawEntryIDs))
-	for i, entryID := range rawEntryIDs {
-		itemIDs[i] = strconv.FormatInt(entryID, 10)
-	}
-
-	result := &unreadResponse{ItemIDs: strings.Join(itemIDs, ",")}
+	result := &UnreadResponse{ItemIDs: JointItemIDs(rawEntryIDs)}
 	result.SetCommonValues()
 	return result, nil
 }
@@ -373,7 +360,7 @@ with the remote Fever installation.
 	saved_item_ids (string/comma-separated list of positive integers)
 */
 func (h *handler) handleSavedItems(_ http.ResponseWriter, r *http.Request,
-) (*savedResponse, error) {
+) (*SavedResponse, error) {
 	ctx := r.Context()
 	userID := request.UserID(r)
 	logging.FromContext(ctx).Debug("[Fever] Fetching saved items",
@@ -386,12 +373,7 @@ func (h *handler) handleSavedItems(_ http.ResponseWriter, r *http.Request,
 		return nil, response.WrapServerError(err)
 	}
 
-	itemsIDs := make([]string, len(entryIDs))
-	for i, entryID := range entryIDs {
-		itemsIDs[i] = strconv.FormatInt(entryID, 10)
-	}
-
-	result := &savedResponse{ItemIDs: strings.Join(itemsIDs, ",")}
+	result := &SavedResponse{ItemIDs: JointItemIDs(entryIDs)}
 	result.SetCommonValues()
 	return result, nil
 }
@@ -535,17 +517,18 @@ A feeds_group object has the following members:
 	group_id (positive integer)
 	feed_ids (string/comma-separated list of positive integers)
 */
-func (h *handler) buildFeedGroups(feeds model.Feeds) []feedsGroups {
-	byCategory := make(map[int64][]string)
+func (h *handler) buildFeedGroups(feeds model.Feeds) []FeedsGroups {
+	categories := make(map[int64][]int64)
 	for _, feed := range feeds {
-		byCategory[feed.Category.ID] = append(byCategory[feed.Category.ID],
-			strconv.FormatInt(feed.ID, 10))
+		categories[feed.Category.ID] = append(categories[feed.Category.ID], feed.ID)
 	}
 
-	result := make([]feedsGroups, 0, len(byCategory))
-	for categoryID, feedIDs := range byCategory {
-		result = append(result,
-			feedsGroups{GroupID: categoryID, FeedIDs: strings.Join(feedIDs, ",")})
+	result := make([]FeedsGroups, 0, len(categories))
+	for categoryID, feedIDs := range categories {
+		result = append(result, FeedsGroups{
+			GroupID: categoryID,
+			FeedIDs: JointItemIDs(feedIDs),
+		})
 	}
 	return result
 }

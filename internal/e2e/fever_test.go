@@ -5,6 +5,8 @@ package e2e
 import (
 	"encoding/json/jsontext"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -141,4 +143,161 @@ func (self *TestSuite) TestFever_unauthenticated(t *testing.T) {
 	fv := self.fever(t)
 	fv.PostJSON(t, markAsRead, &result)
 	assertEntryStatus(entries[0].ID, model.EntryStatusRead)
+}
+
+func (self *TestSuite) TestFever_groups_ok(t *testing.T) {
+	feedID := self.createFeed(t)
+	feed := R(t).NoError2(self.client.Feed(feedID))
+
+	group := self.createCategoryName(t, "Fever Group")
+	var groupFeedIDs []int64
+	for _, s := range [...]string{"/releases.atom", "/2entries.xml"} {
+		feedID, _ := self.createFeedURL(t, s,
+			func(r *model.FeedCreationRequest) {
+				r.CategoryID = group.ID
+			})
+		groupFeedIDs = append(groupFeedIDs, feedID)
+	}
+
+	emptyGroup := self.createCategoryName(t, "Empty Fever Group")
+
+	var result fever.GroupsResponse
+	fv := self.fever(t)
+	fv.GetJSON(t, url.Values{"groups": {""}}, &result)
+
+	assert.ElementsMatch(t, result.Groups, []fever.Group{
+		{ID: feed.Category.ID, Title: feed.Category.Title},
+		{ID: group.ID, Title: group.Title},
+		{ID: emptyGroup.ID, Title: emptyGroup.Title},
+	}, "Unexpected groups")
+
+	i := slices.IndexFunc(result.FeedsGroups, func(fg fever.FeedsGroups) bool {
+		return fg.GroupID == group.ID
+	})
+	require.NotEqual(t, -1, i, "group %q not found in feed_groups", group.Title)
+	fg := result.FeedsGroups[i]
+
+	// A group without feeds is not in feeds_groups.
+	assert.ElementsMatch(t, result.FeedsGroups, []fever.FeedsGroups{
+		{
+			GroupID: feed.Category.ID,
+			FeedIDs: strconv.FormatInt(feedID, 10),
+		},
+		{
+			GroupID: group.ID,
+			FeedIDs: joinFeverIDsLike(fg.FeedIDs, groupFeedIDs),
+		},
+	}, "Unexpected feed_groups")
+}
+
+func (self *TestSuite) TestFever_groups_withoutFeeds(t *testing.T) {
+	var result fever.GroupsResponse
+	fv := self.fever(t)
+	fv.GetJSON(t, url.Values{"groups": {""}}, &result)
+
+	assert.Len(t, result.Groups, 1, "Expected the default category only")
+	assert.Empty(t, result.FeedsGroups, "Expected an empty feeds_groups array")
+}
+
+func (self *TestSuite) TestFever_feeds_ok(t *testing.T) {
+	feedID := self.createFeed(t)
+	feed := R(t).NoError2(self.client.Feed(feedID))
+	icon := R(t).NoError2(self.client.FeedIcon(feedID))
+
+	var result fever.FeedsResponse
+	fv := self.fever(t)
+	fv.GetJSON(t, url.Values{"feeds": {""}}, &result)
+
+	// Miniflux has no sparks: every feed is in the "Kindling" super group.
+	assert.Equal(t, []fever.Feed{{
+		ID:          feedID,
+		FaviconID:   icon.ID,
+		Title:       self.cfg.FeedTitle,
+		URL:         self.cfg.FeedURL,
+		SiteURL:     self.cfg.WebsiteURL,
+		IsSpark:     0,
+		LastUpdated: feed.CheckedAt.Unix(),
+	}}, result.Feeds, "Unexpected feeds")
+
+	assert.Equal(t, []fever.FeedsGroups{{
+		GroupID: feed.Category.ID,
+		FeedIDs: strconv.FormatInt(feedID, 10),
+	}}, result.FeedsGroups, "Unexpected feed_groups")
+}
+
+func (self *TestSuite) TestFever_feeds_withoutFeeds(t *testing.T) {
+	var result fever.FeedsResponse
+	fv := self.fever(t)
+	fv.GetJSON(t, url.Values{"feeds": {""}}, &result)
+
+	assert.Empty(t, result.Feeds, "Expected an empty feeds array")
+	assert.Empty(t, result.FeedsGroups, "Expected an empty feeds_groups array")
+}
+
+func (self *TestSuite) TestFever_favicons(t *testing.T) {
+	feedID := self.createFeed(t)
+	icon := R(t).NoError2(self.client.FeedIcon(feedID))
+
+	var result fever.FaviconsResponse
+	fv := self.fever(t)
+	fv.GetJSON(t, url.Values{"favicons": {""}}, &result)
+
+	assert.Equal(t, []fever.Favicon{{ID: icon.ID, Data: icon.Data}},
+		result.Favicons, "Unexpected favicons")
+
+	prefix, _, _ := strings.Cut(result.Favicons[0].Data, ",")
+	assert.Equal(t, "image/x-icon;base64", prefix,
+		"Expected PNG data with a MIME type prefix")
+}
+
+func (self *TestSuite) TestFever_itemIDs(t *testing.T) {
+	feedID := self.createFeed(t)
+	entries := self.feedEntries(t, feedID)
+	require.GreaterOrEqual(t, len(entries), 3, "expected more feed entries")
+	ids := entries.IDs()
+
+	fv := self.fever(t)
+
+	var unread fever.UnreadResponse
+	fv.GetJSON(t, url.Values{"unread_item_ids": {""}}, &unread)
+	assert.Equal(t, joinFeverIDsLike(unread.ItemIDs, ids),
+		unread.ItemIDs, "Unexpected unread items")
+
+	var saved fever.SavedResponse
+	fv.GetJSON(t, url.Values{"saved_item_ids": {""}}, &saved)
+	assert.Empty(t, saved.ItemIDs, "Unexpected saved items")
+
+	require.NoError(t, self.client.UpdateEntries(ids[0:1], model.EntryStatusRead))
+	require.NoError(t, self.client.UpdateEntriesStarred(ids[1:3], true))
+
+	unread = fever.UnreadResponse{}
+	fv.GetJSON(t, url.Values{"unread_item_ids": {""}}, &unread)
+	assert.Equal(t, joinFeverIDsLike(unread.ItemIDs, ids[1:]),
+		unread.ItemIDs, "Unexpected unread items")
+
+	saved = fever.SavedResponse{}
+	fv.GetJSON(t, url.Values{"saved_item_ids": {""}}, &saved)
+	assert.Equal(t, joinFeverIDsLike(saved.ItemIDs, ids[1:3]), saved.ItemIDs,
+		"Unexpected saved items")
+}
+
+func (self *TestSuite) TestFever_postSelectors(t *testing.T) {
+	names := [...]string{
+		"groups",
+		"feeds",
+		"favicons",
+		"unread_item_ids",
+		"saved_item_ids",
+	}
+
+	// Fever clients send the selector in the URL and the API key as POST data.
+	fv := self.fever(t)
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			status, body := fv.PostWithQuery(t, url.Values{name: {""}}, nil)
+			var result map[string]jsontext.Value
+			fv.decodeAuthenticatedJSON(t, status, body, &result)
+			assert.Contains(t, result, name, "Expected the %s member", name)
+		})
+	}
 }

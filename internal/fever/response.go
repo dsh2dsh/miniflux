@@ -47,24 +47,24 @@ func newAuthFailureResponse() BaseResponse {
 	return BaseResponse{Version: 3, Authenticated: 0}
 }
 
-type groupsResponse struct {
+type GroupsResponse struct {
 	BaseResponse
 
-	Groups      []group       `json:"groups"`
-	FeedsGroups []feedsGroups `json:"feeds_groups"`
+	Groups      []Group       `json:"groups"`
+	FeedsGroups []FeedsGroups `json:"feeds_groups"`
 }
 
-type feedsResponse struct {
+type FeedsResponse struct {
 	BaseResponse
 
-	Feeds       []feed        `json:"feeds"`
-	FeedsGroups []feedsGroups `json:"feeds_groups"`
+	Feeds       []Feed        `json:"feeds"`
+	FeedsGroups []FeedsGroups `json:"feeds_groups"`
 }
 
-type faviconsResponse struct {
+type FaviconsResponse struct {
 	BaseResponse
 
-	Favicons []favicon `json:"favicons"`
+	Favicons []Favicon `json:"favicons"`
 }
 
 type itemsResponse struct {
@@ -74,29 +74,29 @@ type itemsResponse struct {
 	Total int    `json:"total_items"`
 }
 
-type unreadResponse struct {
+type UnreadResponse struct {
 	BaseResponse
 
 	ItemIDs string `json:"unread_item_ids"`
 }
 
-type savedResponse struct {
+type SavedResponse struct {
 	BaseResponse
 
 	ItemIDs string `json:"saved_item_ids"`
 }
 
-type group struct {
+type Group struct {
 	ID    int64  `json:"id"`
 	Title string `json:"title"`
 }
 
-type feedsGroups struct {
+type FeedsGroups struct {
 	GroupID int64  `json:"group_id"`
 	FeedIDs string `json:"feed_ids"`
 }
 
-type feed struct {
+type Feed struct {
 	ID          int64  `json:"id"`
 	FaviconID   int64  `json:"favicon_id"`
 	Title       string `json:"title"`
@@ -118,7 +118,7 @@ type item struct {
 	CreatedAt int64  `json:"created_on_time"`
 }
 
-type favicon struct {
+type Favicon struct {
 	ID   int64  `json:"id"`
 	Data string `json:"data"`
 }

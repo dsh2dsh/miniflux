@@ -3,11 +3,13 @@
 package e2e
 
 import (
+	"cmp"
 	"encoding/json/v2"
 	"io"
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -85,8 +87,19 @@ func (self *feverClient) withAPIKey(params url.Values) url.Values {
 func (self *feverClient) Post(t *testing.T, form url.Values) (int, []byte) {
 	t.Helper()
 
+	return self.PostWithQuery(t, nil, form)
+}
+
+// PostWithQuery sends a form with the API key in the request body and the query
+// parameters in the URL. Fever clients send read requests this way: the
+// selector in the URL, the API key as POST data.
+func (self *feverClient) PostWithQuery(t *testing.T, query, form url.Values,
+) (int, []byte) {
+	t.Helper()
+
 	body := strings.NewReader(self.withAPIKey(form).Encode())
-	request, err := http.NewRequest(http.MethodPost, self.endpoint(""), body)
+	request, err := http.NewRequest(http.MethodPost,
+		self.endpoint(query.Encode()), body)
 	require.NoError(t, err)
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	return self.send(t, request)
@@ -145,4 +158,27 @@ func (self *feverClient) RequireAuthFailure(t *testing.T, status int,
 	require.Equal(t, feverAPIVersion, result.Version,
 		"Expected an failure for API version %d", feverAPIVersion)
 	require.Zero(t, result.Authenticated, "Expected an authenticated failure")
+}
+
+func joinFeverIDsLike(stringIDs string, ids []int64) string {
+	order := make(map[int64]int)
+	for i, id := range fever.ParseItemIDs(stringIDs) {
+		order[id] = i
+	}
+
+	slices.SortFunc(ids, func(a, b int64) int {
+		orderA, okA := order[a]
+		orderB, okB := order[b]
+
+		switch {
+		case !okA && !okB:
+			return cmp.Compare(a, b)
+		case !okA:
+			return -1
+		case !okB:
+			return 1
+		}
+		return cmp.Compare(orderA, orderB)
+	})
+	return fever.JointItemIDs(ids)
 }

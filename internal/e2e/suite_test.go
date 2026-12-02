@@ -20,6 +20,21 @@ import (
 	"miniflux.app/v2/internal/model"
 )
 
+type wrapT struct {
+	t *testing.T
+}
+
+func R(t *testing.T) wrapT {
+	return wrapT{t}
+}
+
+func (self wrapT) NoError2[T any](resp T, err error) T {
+	self.t.Helper()
+	require.NoError(self.t, err)
+	require.NotNil(self.t, resp)
+	return resp
+}
+
 type TestSuite struct {
 	suite.Suite
 
