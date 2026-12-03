@@ -213,7 +213,7 @@ func (self *Client) Do(req *http.Request) (*ResponseHandler, error) {
 	log.Debug("Making outgoing request",
 		slog.String("method", req.Method),
 		slog.String("url", req.URL.String()),
-		slog.Any("headers", req.Header),
+		slog.Any("headers", redactedHeaders(req.Header)),
 		slog.Bool("without_redirects", self.rb.withoutRedirects),
 		slog.Bool("use_app_client_proxy", self.rb.useClientProxy),
 		slog.String("client_proxy_url", self.rb.proxyRedacted()),
@@ -250,6 +250,27 @@ func (self *Client) Do(req *http.Request) (*ResponseHandler, error) {
 
 	//nolint:bodyclose // ResponseSemaphore.Close() it later
 	return NewResponseHandler(req, afterBodyClose(resp, cancel)), nil
+}
+
+// redactedHeaders returns a copy of headers with the credential values
+// replaced, for logging.
+func redactedHeaders(headers http.Header) http.Header {
+	names := [...]string{"Authorization", "Cookie", "Proxy-Authorization"}
+	var redacted http.Header
+	for _, headerName := range names {
+		if headers.Get(headerName) == "" {
+			continue
+		}
+		if redacted == nil {
+			redacted = headers.Clone()
+		}
+		redacted.Set(headerName, "<redacted>")
+	}
+
+	if redacted != nil {
+		return redacted
+	}
+	return headers
 }
 
 func (self *Client) Request(ctx context.Context, requestURL string,
