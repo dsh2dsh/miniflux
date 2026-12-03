@@ -8,7 +8,11 @@
 {{ end }}
 
 {{ define "content"}}
-<form action="{{ route "saveAPIKey" }}" method="post" autocomplete="off">
+<form
+  action="{{ route "saveAPIKey" }}" method="post" autocomplete="off"
+  hx-boost="true"
+  hx-push-url="{{ route "apiKeys" }}">
+
     {{ if .errorMessage }}
         <div role="alert" class="alert alert-error">{{ .errorMessage }}</div>
     {{ end }}

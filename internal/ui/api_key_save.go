@@ -17,17 +17,17 @@ func (h *handler) saveAPIKey(w http.ResponseWriter, r *http.Request) {
 	f := form.NewAPIKeyForm(r)
 	createRequest := model.APIKeyCreationRequest{Description: f.Description}
 
+	ctx := r.Context()
 	userID := request.UserID(r)
-	lerr := validator.ValidateAPIKeyCreation(r.Context(), h.store, userID,
-		&createRequest)
+
+	lerr := validator.ValidateAPIKeyCreation(ctx, h.store, userID, &createRequest)
 	if lerr == nil {
-		_, err := h.store.CreateAPIKey(r.Context(), userID,
-			createRequest.Description)
+		created, err := h.store.CreateAPIKey(ctx, userID, createRequest.Description)
 		if err != nil {
 			response.ServerError(w, r, err)
 			return
 		}
-		h.redirect(w, r, "apiKeys")
+		h.renderAPIKeys(w, r, created)
 		return
 	}
 

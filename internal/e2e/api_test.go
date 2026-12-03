@@ -318,7 +318,9 @@ func (self *TestSuite) TestAPIKeysEndpoint(t *testing.T) {
 	// Fetch the API keys again.
 	apiKeys, err = self.client.APIKeys()
 	self.Require().NoError(err)
-	self.Equal([]model.APIKey{*apiKey}, apiKeys)
+	expected := *apiKey
+	expected.Token = ""
+	self.Equal([]model.APIKey{expected}, apiKeys)
 
 	// Create a new client using the API key.
 	apiKeyClient := client.NewClient(self.cfg.BaseURL, apiKey.Token)

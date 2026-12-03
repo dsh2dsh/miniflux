@@ -28,8 +28,7 @@ func HashFromString(s string) string {
 
 // SHA256 returns a SHA-256 checksum of a string.
 func SHA256(value string) string {
-	h := sha256.Sum256([]byte(value))
-	return hex.EncodeToString(h[:])
+	return hex.EncodeToString(HashToken(value))
 }
 
 // HashToken returns the SHA-256 digest of an API token, to store and look it up without keeping the token itself.

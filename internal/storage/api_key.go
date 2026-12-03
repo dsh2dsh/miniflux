@@ -36,7 +36,7 @@ func (s *Storage) SetAPIKeyUsedTimestamp(ctx context.Context, userID int64,
 ) error {
 	_, err := s.db.Exec(ctx,
 		`UPDATE api_keys SET last_used_at=now() WHERE user_id=$1 and token=$2`,
-		userID, token)
+		userID, crypto.SHA256(token))
 	if err != nil {
 		return fmt.Errorf(
 			`store: unable to update last used date for API key: %w`, err)
@@ -49,12 +49,13 @@ func (s *Storage) APIKeys(ctx context.Context, userID int64) ([]model.APIKey,
 	error,
 ) {
 	rows, _ := s.db.Query(ctx, `
-SELECT id, user_id, token, description, last_used_at, created_at
+SELECT id, user_id, description, last_used_at, created_at
   FROM api_keys
- WHERE user_id=$1 ORDER BY description ASC`,
+ WHERE user_id = $1
+ ORDER BY description ASC`,
 		userID)
 
-	apiKeys, err := pgx.CollectRows(rows, pgx.RowToStructByName[model.APIKey])
+	apiKeys, err := pgx.CollectRows(rows, pgx.RowToStructByNameLax[model.APIKey])
 	if err != nil {
 		return nil, fmt.Errorf(`store: unable to fetch API Keys: %w`, err)
 	}
@@ -65,17 +66,20 @@ SELECT id, user_id, token, description, last_used_at, created_at
 func (s *Storage) CreateAPIKey(ctx context.Context, userID int64,
 	description string,
 ) (*model.APIKey, error) {
+	token := crypto.GenerateRandomStringHex(32)
 	rows, _ := s.db.Query(ctx, `
 INSERT INTO api_keys (user_id, token, description)
               VALUES ($1,      $2,    $3)
 RETURNING id, user_id, token, description, last_used_at, created_at`,
-		userID, crypto.GenerateRandomStringHex(32), description)
+		userID, crypto.SHA256(token), description)
 
 	apiKey, err := pgx.CollectExactlyOneRow(rows,
 		pgx.RowToAddrOfStructByName[model.APIKey])
 	if err != nil {
 		return nil, fmt.Errorf(`store: unable to create API Key: %w`, err)
 	}
+
+	apiKey.Token = token
 	return apiKey, nil
 }
 

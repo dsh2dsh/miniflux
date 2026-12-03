@@ -651,9 +651,9 @@ FROM api_keys k, users u
 WHERE k.token = $1 AND u.id = k.user_id`
 
 	user := &model.User{}
-	apiKey := &model.APIKey{Token: token}
+	apiKey := &model.APIKey{Token: crypto.SHA256(token)}
 
-	err := s.db.QueryRow(ctx, query, token).Scan(
+	err := s.db.QueryRow(ctx, query, apiKey.Token).Scan(
 		&apiKey.ID,
 		&apiKey.UserID,
 		&apiKey.Description,

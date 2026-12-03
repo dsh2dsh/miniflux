@@ -3,16 +3,14 @@
 
 package model
 
-import (
-	"time"
-)
+import "time"
 
 // APIKey represents an application API key. We need to use a pointer for
 // LastUsedAt, as the value obtained from the database might sometimes be nil.
 type APIKey struct {
 	ID          int64      `json:"id" db:"id"`
 	UserID      int64      `json:"user_id" db:"user_id"`
-	Token       string     `json:"token" db:"token"`
+	Token       string     `json:"token,omitempty" db:"token"`
 	Description string     `json:"description" db:"description"`
 	LastUsedAt  *time.Time `json:"last_used_at" db:"last_used_at"`
 	CreatedAt   time.Time  `json:"created_at" db:"created_at"`

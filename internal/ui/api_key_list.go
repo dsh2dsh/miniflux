@@ -12,6 +12,12 @@ import (
 )
 
 func (h *handler) showAPIKeysPage(w http.ResponseWriter, r *http.Request) {
+	h.renderAPIKeys(w, r, nil)
+}
+
+func (h *handler) renderAPIKeys(w http.ResponseWriter, r *http.Request,
+	created *model.APIKey,
+) {
 	v := h.View(r)
 	user := v.User()
 
@@ -24,6 +30,10 @@ func (h *handler) showAPIKeysPage(w http.ResponseWriter, r *http.Request) {
 	if err := v.Wait(); err != nil {
 		response.ServerError(w, r, err)
 		return
+	}
+
+	if created != nil {
+		v.Set("createdAPIKey", created)
 	}
 
 	v.Set("menu", "settings").
