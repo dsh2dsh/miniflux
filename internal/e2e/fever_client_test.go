@@ -205,6 +205,7 @@ func joinFeverIDsLike(stringIDs string, ids []int64) string {
 		order[id] = i
 	}
 
+	ids = slices.Clone(ids)
 	slices.SortFunc(ids, func(a, b int64) int {
 		orderA, okA := order[a]
 		orderB, okB := order[b]
@@ -213,9 +214,9 @@ func joinFeverIDsLike(stringIDs string, ids []int64) string {
 		case !okA && !okB:
 			return cmp.Compare(a, b)
 		case !okA:
-			return -1
-		case !okB:
 			return 1
+		case !okB:
+			return -1
 		}
 		return cmp.Compare(orderA, orderB)
 	})

@@ -42,7 +42,7 @@ func (self *TestSuite) feverUser(t *testing.T, u *model.User,
 
 	fc := &feverClient{
 		BaseURL: self.cfg.BaseURL,
-		Token:   user.Integration().FeverToken,
+		Token:   user.FeverAPIKey(self.cfg.FeverToken),
 	}
 	return user, fc
 }
@@ -296,7 +296,9 @@ func (self *TestSuite) TestFever_itemIDs(t *testing.T) {
 	fv.GetJSON(t, url.Values{"saved_item_ids": {""}}, &saved)
 	assert.Empty(t, saved.ItemIDs, "Unexpected saved items")
 
+	t.Logf("Mark entries %v as read", ids[0:1])
 	require.NoError(t, self.client.UpdateEntries(ids[0:1], model.EntryStatusRead))
+	t.Logf("Mark entries %v as starred", ids[1:3])
 	require.NoError(t, self.client.UpdateEntriesStarred(ids[1:3], true))
 
 	unread = fever.UnreadResponse{}

@@ -86,6 +86,7 @@ func TestEndpointSuite(t *testing.T) {
 
 func (self *TestSuite) SetupTest(t *testing.T) {
 	t.Helper()
+
 	if self.configured {
 		return
 	}
@@ -97,6 +98,8 @@ func (self *TestSuite) SetupTest(t *testing.T) {
 func (self *TestSuite) makeRandomUser(t *testing.T) (*model.User,
 	*client.Client,
 ) {
+	t.Helper()
+
 	username := self.cfg.RandomUsername()
 	user, err := self.admin.CreateUser(username, self.cfg.RegularPassword, false)
 	require.NoError(t, err)

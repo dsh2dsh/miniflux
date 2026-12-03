@@ -316,15 +316,18 @@ func (u *User) DarkTheme() string      { return switchTheme(u.Theme, "dark") }
 func (u *User) LightTheme() string     { return switchTheme(u.Theme, "light") }
 func (u *User) LightDarkTheme() string { return switchTheme(u.Theme, "system") }
 
-func (u *User) EnableFever(pw string) string {
+func (u *User) EnableFever(pw string) {
 	if pw != "" {
-		pw = fmt.Sprintf("%x", md5.Sum([]byte(u.Username+":"+pw)))
+		pw = crypto.SHA256(u.FeverAPIKey(pw))
 	}
 
 	i := u.Integration()
 	i.FeverEnabled = pw != ""
 	i.FeverToken = pw
-	return pw
+}
+
+func (u *User) FeverAPIKey(pw string) string {
+	return fmt.Sprintf("%x", md5.Sum([]byte(u.Username+":"+pw)))
 }
 
 // Users represents a list of users.
