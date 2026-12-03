@@ -760,6 +760,7 @@ func (self *TestSuite) TestGoogle_disableTag_invalid(t *testing.T) {
 		streams []string
 		status  int
 	}{
+		{"missing stream", nil, http.StatusBadRequest},
 		{"invalid stream", []string{"invalid"}, http.StatusBadRequest},
 		{
 			"not a label",

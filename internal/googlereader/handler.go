@@ -831,6 +831,10 @@ func (h *handler) disableTagHandler(w http.ResponseWriter, r *http.Request) {
 		response.BadRequestJSON(w, r, fmt.Errorf(
 			"googlereader: invalid data in %s", paramStreamID))
 		return
+	} else if len(streams) == 0 {
+		response.BadRequestJSON(w, r, fmt.Errorf(
+			"googlereader: missing %s parameter", paramStreamID))
+		return
 	}
 
 	titles := make([]string, len(streams))
