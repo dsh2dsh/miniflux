@@ -17,6 +17,8 @@ import (
 	"miniflux.app/v2/internal/reader/fetcher"
 )
 
+const youTubeVideosAPIURL = "https://www.googleapis.com/youtube/v3/videos"
+
 func isYouTubeVideoURL(websiteURL string) bool {
 	return strings.Contains(websiteURL, "youtube.com/watch?v=")
 }
@@ -65,7 +67,8 @@ func fetchYouTubeWatchTimeInBulk(ctx context.Context, entries []*model.Entry) {
 		return
 	}
 
-	watchTimeMap, err := fetchYouTubeWatchTimeFromApiInBulk(ctx, videoIDs)
+	watchTimeMap, err := fetchYouTubeWatchTimeFromApiInBulk(ctx,
+		youTubeVideosAPIURL, videoIDs)
 	if err != nil {
 		slog.Warn("Unable to fetch YouTube watch time in bulk", slog.Any("error", err))
 		return
@@ -78,23 +81,18 @@ func fetchYouTubeWatchTimeInBulk(ctx context.Context, entries []*model.Entry) {
 	}
 }
 
-func fetchYouTubeWatchTimeFromApiInBulk(ctx context.Context, videoIDs []string,
+func fetchYouTubeWatchTimeFromApiInBulk(ctx context.Context, apiURL string,
+	videoIDs []string,
 ) (map[string]time.Duration, error) {
 	slog.Debug("Fetching YouTube watch time in bulk", slog.Any("video_ids", videoIDs))
 
 	apiQuery := url.Values{}
 	apiQuery.Set("id", strings.Join(videoIDs, ","))
-	apiQuery.Set("key", config.YouTubeApiKey())
 	apiQuery.Set("part", "contentDetails")
 
-	apiURL := url.URL{
-		Scheme:   "https",
-		Host:     "www.googleapis.com",
-		Path:     "youtube/v3/videos",
-		RawQuery: apiQuery.Encode(),
-	}
-
-	responseHandler, err := fetcher.Request(ctx, apiURL.String())
+	responseHandler, err := fetcher.NewRequestBuilder().
+		WithHeader("X-Goog-Api-Key", config.YouTubeApiKey()).
+		Request(ctx, apiURL+"?"+apiQuery.Encode())
 	if err != nil {
 		return nil, fmt.Errorf(
 			"reader/processor: fetch contentDetails from YouTube API: %w", err)

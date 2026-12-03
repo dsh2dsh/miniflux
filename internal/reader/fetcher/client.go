@@ -255,7 +255,12 @@ func (self *Client) Do(req *http.Request) (*ResponseHandler, error) {
 // redactedHeaders returns a copy of headers with the credential values
 // replaced, for logging.
 func redactedHeaders(headers http.Header) http.Header {
-	names := [...]string{"Authorization", "Cookie", "Proxy-Authorization"}
+	names := [...]string{
+		"Authorization",
+		"Cookie",
+		"Proxy-Authorization",
+		"X-Goog-Api-Key",
+	}
 	var redacted http.Header
 	for _, headerName := range names {
 		if headers.Get(headerName) == "" {
