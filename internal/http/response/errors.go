@@ -108,7 +108,7 @@ func (self *Error) Log(r *http.Request) {
 		slog.String("client_ip", request.ClientIP(r)),
 		slog.GroupAttrs("request",
 			slog.String("method", r.Method),
-			slog.String("uri", r.RequestURI),
+			slog.String("uri", r.URL.EscapedPath()),
 			slog.String("user_agent", r.UserAgent())))
 
 	if self.err == nil {

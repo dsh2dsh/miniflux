@@ -1009,7 +1009,7 @@ func (h *handler) serveHandler(w http.ResponseWriter, r *http.Request,
 ) ([]string, error) {
 	logging.FromContext(r.Context()).Debug(
 		"[GoogleReader] API endpoint not implemented yet",
-		slog.Any("url", r.RequestURI),
+		slog.Any("request_uri", r.URL.EscapedPath()),
 		slog.String("client_ip", request.ClientIP(r)),
 		slog.String("user_agent", r.UserAgent()))
 	return []string{}, nil
