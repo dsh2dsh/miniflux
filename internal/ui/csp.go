@@ -19,51 +19,38 @@ func (self *contentSecurityPolicy) Nonce() string {
 }
 
 func (self *contentSecurityPolicy) Content(user *model.User) string {
-	policies := self.policies()
-	if user != nil {
-		self.userPolicies(user, policies)
-	}
-
-	var policy strings.Builder
-	policy.Grow(350)
-	for key, value := range policies {
-		if policy.Len() != 0 {
-			policy.WriteByte(' ')
-		}
-		policy.WriteString(key)
-		policy.WriteByte(' ')
-		policy.WriteString(value)
-		policy.WriteByte(';')
-	}
-	return policy.String()
-}
-
-func (self *contentSecurityPolicy) policies() map[string]string {
 	nonce := self.Nonce()
-	return map[string]string{
-		"default-src":  "'none'",
-		"frame-src":    "*",
-		"img-src":      "* data:",
-		"manifest-src": "'self'",
-		"media-src":    "*",
-		"script-src":   "'nonce-" + nonce + "' 'strict-dynamic'",
-		"style-src":    "'nonce-" + nonce + "'",
-		"connect-src":  "'self'",
 
-		// "require-trusted-types-for": "'script'",
-		// "trusted-types":             "html url",
-	}
-}
+	var fontSrc string
+	styleSrc := "'nonce-" + nonce + "'"
 
-func (self *contentSecurityPolicy) userPolicies(user *model.User,
-	policies map[string]string,
-) {
-	if user.ExternalFontHosts == "" {
-		return
+	if user != nil && user.ExternalFontHosts != "" {
+		fontSrc = user.ExternalFontHosts
+		if user.Stylesheet != "" {
+			styleSrc += " " + user.ExternalFontHosts
+		}
 	}
 
-	policies["font-src"] = user.ExternalFontHosts
-	if user.Stylesheet != "" {
-		policies["style-src"] += " " + user.ExternalFontHosts
+	directives := [...][2]string{
+		{"default-src", "'none'"},
+		{"connect-src", "'self'"},
+		{"font-src", fontSrc},
+		{"frame-src", "*"},
+		{"img-src", "* data:"},
+		{"manifest-src", "'self'"},
+		{"media-src", "*"},
+		// {"require-trusted-types-for", "'script'"},
+		{"script-src", "'nonce-" + nonce + "' 'strict-dynamic'"},
+		{"style-src", styleSrc},
+		// {"trusted-types", "html url"},
 	}
+
+	policy := make([]string, 0, len(directives))
+	for _, directive := range directives {
+		// font-src is only set when the user has external font hosts.
+		if directive[1] != "" {
+			policy = append(policy, directive[0]+" "+directive[1])
+		}
+	}
+	return strings.Join(policy, "; ")
 }

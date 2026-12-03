@@ -1,93 +1,82 @@
 package ui
 
 import (
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
 
 	"miniflux.app/v2/internal/model"
 )
 
-func TestCSPExternalFont(t *testing.T) {
-	want := []string{
-		`default-src 'none';`,
-		`img-src * data:;`,
-		`media-src *;`,
-		`frame-src *;`,
-		`style-src 'nonce-1234';`,
-		`script-src 'nonce-1234'`,
-		`'strict-dynamic';`,
-		`font-src test.com;`,
-		`manifest-src 'self';`,
-	}
-	csp := contentSecurityPolicy{nonce: "1234"}
-	got := csp.Content(&model.User{ExternalFontHosts: "test.com"})
+func Test_contentSecurityPolicy_Content(t *testing.T) {
+	const (
+		defaultPolicy = `default-src 'none'; ` +
+			`connect-src 'self'; ` +
+			`frame-src *; ` +
+			`img-src * data:; ` +
+			`manifest-src 'self'; ` +
+			`media-src *; ` +
+			`script-src 'nonce-1234' 'strict-dynamic'; ` +
+			`style-src 'nonce-1234'`
 
-	for _, value := range want {
-		if !strings.Contains(got, value) {
-			t.Errorf(`Unexpected result, didn't find %q in %q`, value, got)
-		}
-	}
-}
+		externalFontPolicy = `default-src 'none'; ` +
+			`connect-src 'self'; ` +
+			`font-src test.com; ` +
+			`frame-src *; ` +
+			`img-src * data:; ` +
+			`manifest-src 'self'; ` +
+			`media-src *; ` +
+			`script-src 'nonce-1234' 'strict-dynamic'; ` +
+			`style-src 'nonce-1234'`
+	)
 
-func TestCSPNoUser(t *testing.T) {
-	want := []string{
-		`default-src 'none';`,
-		`img-src * data:;`,
-		`media-src *;`,
-		`frame-src *;`,
-		`style-src 'nonce-1234';`,
-		`script-src 'nonce-1234'`,
-		`'strict-dynamic';`,
-		`manifest-src 'self';`,
+	scenarios := []struct {
+		name string
+		user *model.User
+		want string
+	}{
+		{"no user", nil, defaultPolicy},
+		{"no external font hosts", &model.User{}, defaultPolicy},
+		{
+			"stylesheet without external font hosts",
+			&model.User{Stylesheet: "a {color: red;}"},
+			defaultPolicy,
+		},
+		{
+			"external font hosts",
+			&model.User{ExternalFontHosts: "test.com"},
+			externalFontPolicy,
+		},
+		{
+			"custom JavaScript keeps the policy",
+			&model.User{
+				ExternalFontHosts: "test.com",
+				CustomJS:          "alert(1)",
+			},
+			externalFontPolicy,
+		},
+		{
+			"external font hosts with a stylesheet",
+			&model.User{
+				ExternalFontHosts: "test.com",
+				Stylesheet:        "a {color: red;}",
+			},
+			`default-src 'none'; ` +
+				`connect-src 'self'; ` +
+				`font-src test.com; ` +
+				`frame-src *; ` +
+				`img-src * data:; ` +
+				`manifest-src 'self'; ` +
+				`media-src *; ` +
+				`script-src 'nonce-1234' 'strict-dynamic'; ` +
+				`style-src 'nonce-1234' test.com`,
+		},
 	}
-	csp := contentSecurityPolicy{nonce: "1234"}
-	got := csp.Content(nil)
-
-	for _, value := range want {
-		if !strings.Contains(got, value) {
-			t.Errorf(`Unexpected result, didn't find %q in %q`, value, got)
-		}
-	}
-}
-
-func TestCSPCustomJSExternalFont(t *testing.T) {
-	want := []string{
-		`default-src 'none';`,
-		`img-src * data:;`,
-		`media-src *;`,
-		`frame-src *;`,
-		`style-src 'nonce-1234';`,
-		`script-src 'nonce-1234'`,
-		`'strict-dynamic';`,
-		`manifest-src 'self';`,
-	}
-	csp := contentSecurityPolicy{nonce: "1234"}
-	got := csp.Content(&model.User{ExternalFontHosts: "test.com", CustomJS: "alert(1)"})
-
-	for _, value := range want {
-		if !strings.Contains(got, value) {
-			t.Errorf(`Unexpected result, didn't find %q in %q`, value, got)
-		}
-	}
-}
-
-func TestCSPExternalFontStylesheet(t *testing.T) {
-	want := []string{
-		`default-src 'none';`,
-		`img-src * data:;`,
-		`media-src *;`,
-		`frame-src *;`,
-		`style-src 'nonce-1234' test.com;`,
-		`script-src 'nonce-1234'`,
-		`'strict-dynamic';`,
-		`manifest-src 'self';`,
-	}
-	csp := contentSecurityPolicy{nonce: "1234"}
-	got := csp.Content(&model.User{ExternalFontHosts: "test.com", Stylesheet: "a {color: red;}"})
-
-	for _, value := range want {
-		if !strings.Contains(got, value) {
-			t.Errorf(`Unexpected result, didn't find %q in %q`, value, got)
-		}
+	for _, scenario := range scenarios {
+		t.Run(scenario.name, func(t *testing.T) {
+			csp := contentSecurityPolicy{nonce: "1234"}
+			assert.Equal(t, scenario.want, csp.Content(scenario.user),
+				"Unexpected policy")
+		})
 	}
 }
