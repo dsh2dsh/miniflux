@@ -6,6 +6,7 @@ package processor
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -90,8 +91,12 @@ func fetchYouTubeWatchTimeFromApiInBulk(ctx context.Context, apiURL string,
 	apiQuery.Set("id", strings.Join(videoIDs, ","))
 	apiQuery.Set("part", "contentDetails")
 
+	// The key goes in a header to keep it out of logged URLs, and redirects are
+	// not followed because the HTTP client forwards custom headers to the
+	// redirect target.
 	responseHandler, err := fetcher.NewRequestBuilder().
 		WithHeader("X-Goog-Api-Key", config.YouTubeApiKey()).
+		WithoutRedirects().
 		Request(ctx, apiURL+"?"+apiQuery.Encode())
 	if err != nil {
 		return nil, fmt.Errorf(
@@ -102,6 +107,10 @@ func fetchYouTubeWatchTimeFromApiInBulk(ctx context.Context, apiURL string,
 	if localizedError := responseHandler.LocalizedError(); localizedError != nil {
 		slog.Warn("Unable to fetch contentDetails from YouTube API", slog.Any("error", localizedError))
 		return nil, localizedError
+	}
+
+	if responseHandler.IsRedirect() {
+		return nil, errors.New("youtube: unexpected redirect from the API")
 	}
 
 	videos := struct {
