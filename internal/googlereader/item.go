@@ -41,7 +41,7 @@ func parseItemID(itemIDValue string) (int64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("failed to parse %s item ID %s: %w", format, itemIDValue, err)
 	}
-	if itemID <= 0 {
+	if itemID == 0 {
 		return 0, fmt.Errorf("failed to parse %s item ID %s: item ID must be positive", format, itemIDValue)
 	}
 

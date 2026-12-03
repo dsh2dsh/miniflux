@@ -1438,6 +1438,13 @@ func (self *TestSuite) TestGoogle_editTag_invalid(t *testing.T) {
 			"invalid item ID",
 			url.Values{"i": {"invalid"}, "a": {googlereader.ReadStreamID()}},
 		},
+		{
+			"item ID with trailing characters",
+			url.Values{
+				"i": {itemID + "garbage"},
+				"a": {googlereader.ReadStreamID()},
+			},
+		},
 		// The handler reports invalid tags as server errors.
 		{"no tags", url.Values{"i": {itemID}}},
 		{
