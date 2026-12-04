@@ -83,6 +83,12 @@ func (o *opmlOutline) UnmarshalXML(d *xml.Decoder, start xml.StartElement) error
 	if err := d.DecodeElement((*opmlOutlineAlias)(o), &start); err != nil {
 		return fmt.Errorf("reader/opml: %w", err)
 	}
+
+	o.Title = strings.TrimSpace(o.Title)
+	o.Text = strings.TrimSpace(o.Text)
+	o.FeedURL = strings.TrimSpace(o.FeedURL)
+	o.SiteURL = strings.TrimSpace(o.SiteURL)
+
 	for _, attr := range start.Attr {
 		if attr.Name.Space == minifluxOPMLNamespace {
 			if err := o.setMinifluxAttribute(attr.Name.Local, attr.Value); err != nil {
