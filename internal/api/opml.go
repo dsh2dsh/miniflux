@@ -26,12 +26,26 @@ func (h *handler) exportFeeds(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) importFeeds(w http.ResponseWriter, r *http.Request,
-) (*importFeedsResponse, error) {
+) (*ImportFeedsResponse, error) {
 	opmlHandler := opml.NewHandler(h.store)
-	err := opmlHandler.Import(r.Context(), request.UserID(r), r.Body)
-	defer r.Body.Close()
+	result, err := opmlHandler.Import(r.Context(), request.UserID(r), r.Body)
+	r.Body.Close()
 	if err != nil {
 		return nil, err
 	}
-	return &importFeedsResponse{Message: "Feeds imported successfully"}, nil
+
+	skipped := make([]ImportSkippedFeed, len(result.Skipped))
+	for i, feed := range result.Skipped {
+		skipped[i] = ImportSkippedFeed{
+			FeedURL: feed.FeedURL,
+			Error:   feed.Reason.Error(),
+		}
+	}
+
+	return &ImportFeedsResponse{
+		Message:  "Feeds imported successfully",
+		Created:  result.Created,
+		Existing: result.Existing,
+		Skipped:  skipped,
+	}, nil
 }

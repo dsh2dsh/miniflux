@@ -9,8 +9,10 @@ import (
 	"io"
 
 	"miniflux.app/v2/internal/http/response"
+	"miniflux.app/v2/internal/locale"
 	"miniflux.app/v2/internal/model"
 	"miniflux.app/v2/internal/storage"
+	"miniflux.app/v2/internal/urllib"
 	"miniflux.app/v2/internal/validator"
 )
 
@@ -60,30 +62,49 @@ func (h *Handler) Export(ctx context.Context, userID int64) (string, error) {
 	return serialize(subscriptions), nil
 }
 
-// Import parses and create feeds from an OPML import.
+// ImportResult summarizes an OPML import.
+type ImportResult struct {
+	Created  int
+	Existing int
+	Skipped  []SkippedFeed
+}
+
+// SkippedFeed is a feed of the OPML document that was not imported because it is invalid.
+type SkippedFeed struct {
+	FeedURL string
+	Reason  locale.Error
+}
+
+// Import creates the feeds of an OPML document, skipping the invalid ones.
 func (h *Handler) Import(ctx context.Context, userID int64, data io.Reader,
-) error {
+) (*ImportResult, error) {
 	subscriptions, err := parse(data)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
+	result := &ImportResult{}
 	for _, subscription := range subscriptions {
 		if h.store.FeedURLExists(ctx, userID, subscription.FeedURL) {
+			result.Existing++
+			continue
+		}
+
+		// Validate before resolving the category, so that a skipped feed does not
+		// leave an empty category behind.
+		if err := validateSubscription(ctx, subscription); err != nil {
+			result.Skipped = append(result.Skipped, SkippedFeed{
+				FeedURL: subscription.FeedURL,
+				Reason:  err,
+			})
 			continue
 		}
 
 		category, err := h.resolveCategory(ctx, userID, subscription.CategoryName)
 		if err != nil {
-			return err
+			return nil, err
 		} else if category == nil {
-			return response.ErrNotFound
-		}
-
-		err = validateSubscription(ctx, userID, category.ID, h.store, subscription)
-		if err != nil {
-			return fmt.Errorf(`opml: invalid feed settings for %q: %w`,
-				subscription.FeedURL, err)
+			return nil, response.ErrNotFound
 		}
 
 		feed := &model.Feed{
@@ -97,10 +118,11 @@ func (h *Handler) Import(ctx context.Context, userID int64, data io.Reader,
 		applySubscriptionSettings(feed, subscription)
 
 		if err := h.store.CreateFeed(ctx, feed); err != nil {
-			return fmt.Errorf(`opml: unable to create this feed: %q`, subscription.FeedURL)
+			return nil, fmt.Errorf(`opml: unable to create this feed: %q`, subscription.FeedURL)
 		}
+		result.Created++
 	}
-	return nil
+	return result, nil
 }
 
 func (h *Handler) resolveCategory(ctx context.Context, userID int64,
@@ -147,12 +169,13 @@ func applySubscriptionSettings(feed *model.Feed, s subcription) {
 	feed.DisableHTTP2 = s.DisableHTTP2
 }
 
-func validateSubscription(ctx context.Context, userID, categoryID int64,
-	store *storage.Storage, s subcription,
-) error {
+func validateSubscription(ctx context.Context, s subcription) locale.Error {
+	if !urllib.IsAbsoluteURL(s.FeedURL) {
+		return locale.NewLocalizedError("error.invalid_feed_url")
+	}
+
 	feedCreationRequest := &model.FeedCreationRequest{
 		FeedURL:                     s.FeedURL,
-		CategoryID:                  categoryID,
 		UserAgent:                   s.UserAgent,
 		Crawler:                     s.Crawler,
 		IgnoreEntryUpdates:          s.IgnoreEntryUpdates,
@@ -169,11 +192,5 @@ func validateSubscription(ctx context.Context, userID, categoryID int64,
 		KeepFilterEntryRules:        s.KeepFilterEntryRules,
 		UrlRewriteRules:             s.UrlRewriteRules,
 	}
-
-	lerr := validator.ValidateFeedCreation(ctx, store, userID,
-		feedCreationRequest)
-	if lerr != nil {
-		return lerr
-	}
-	return nil
+	return validator.ValidateFeedSettings(ctx, feedCreationRequest)
 }

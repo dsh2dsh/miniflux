@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"miniflux.app/v2/internal/api"
 	"miniflux.app/v2/internal/model"
 )
 
@@ -791,12 +792,10 @@ func TestImport(t *testing.T) {
 						}
 					},
 					req)
-				return &http.Response{
-					StatusCode: http.StatusOK,
-					Header:     http.Header{},
-				}
+				return jsonResponseFrom(t, http.StatusOK, http.Header{},
+					&api.ImportFeedsResponse{})
 			})))
-	if err := client.ImportContext(t.Context(), io.NopCloser(bytes.NewBufferString(string(expected)))); err != nil {
+	if _, err := client.ImportContext(t.Context(), io.NopCloser(bytes.NewBufferString(string(expected)))); err != nil {
 		t.Fatalf("Expected no error, got %v", err)
 	}
 }

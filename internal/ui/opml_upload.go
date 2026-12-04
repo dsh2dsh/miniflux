@@ -45,9 +45,16 @@ func (h *handler) uploadOPML(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = opml.NewHandler(h.store).Import(r.Context(), v.UserID(), file)
+	result, err := opml.NewHandler(h.store).Import(r.Context(), v.UserID(), file)
 	if err != nil {
 		v.Set("errorMessage", err)
+		response.HTML(w, r, v.Render("import"))
+		return
+	}
+
+	if len(result.Skipped) != 0 {
+		v.Set("skippedFeeds", translateSkippedFeeds(result.Skipped,
+			v.User().Language))
 		response.HTML(w, r, v.Render("import"))
 		return
 	}
@@ -90,12 +97,32 @@ func (h *handler) fetchOPML(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = opml.NewHandler(h.store).Import(r.Context(), v.UserID(),
+	result, err := opml.NewHandler(h.store).Import(r.Context(), v.UserID(),
 		responseHandler.Body())
 	if err != nil {
 		v.Set("errorMessage", err)
 		response.HTML(w, r, v.Render("import"))
 		return
 	}
+
+	if len(result.Skipped) != 0 {
+		v.Set("skippedFeeds", translateSkippedFeeds(result.Skipped,
+			v.User().Language))
+		response.HTML(w, r, v.Render("import"))
+		return
+	}
 	h.redirect(w, r, "feeds")
+}
+
+type skippedOPMLFeed struct {
+	FeedURL string
+	Reason  string
+}
+
+func translateSkippedFeeds(skippedFeeds []opml.SkippedFeed, language string) []skippedOPMLFeed {
+	translated := make([]skippedOPMLFeed, 0, len(skippedFeeds))
+	for _, skippedFeed := range skippedFeeds {
+		translated = append(translated, skippedOPMLFeed{FeedURL: skippedFeed.FeedURL, Reason: skippedFeed.Reason.Translate(language)})
+	}
+	return translated
 }

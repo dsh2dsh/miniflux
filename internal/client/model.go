@@ -101,6 +101,18 @@ type EntryIDsResultSet struct {
 	EntryIDs []int64 `json:"entry_ids"`
 }
 
+type ImportFeedsResponse struct {
+	Message  string              `json:"message,omitempty"`
+	Created  int                 `json:"created,omitempty"`
+	Existing int                 `json:"existing,omitempty"`
+	Skipped  []ImportSkippedFeed `json:"skipped,omitempty"`
+}
+
+type ImportSkippedFeed struct {
+	FeedURL string `json:"feed_url,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
 // VersionResponse represents the version and the build information of the
 // Miniflux instance.
 type VersionResponse struct {

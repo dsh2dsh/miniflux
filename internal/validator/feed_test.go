@@ -81,3 +81,74 @@ func TestValidateScraperRules_invalidSelector(t *testing.T) {
 	err := ValidateScraperRules(t.Context(), `remove("div:has(> p)")`)
 	require.NotNil(t, err, "expected an error for an invalid selector")
 }
+
+func TestValidateFeedSettings(t *testing.T) {
+	require.NoError(t, config.Load("", config.WithYAMLString(`
+proxies:
+  - name: "Proxy 1"
+    id:   "proxy1"
+    url:  "socks5://127.0.0.1:1080"`)))
+
+	tests := []struct {
+		name    string
+		request model.FeedCreationRequest
+		wantErr bool
+	}{
+		{
+			name:    "empty settings",
+			request: model.FeedCreationRequest{},
+			wantErr: false,
+		},
+		{
+			name: "valid settings",
+			request: model.FeedCreationRequest{
+				BlockFilterEntryRules: "Title=(?i)sponsored",
+				KeepFilterEntryRules:  "EntryTitle=Go",
+				ScraperRules:          "article",
+				ProxyURL:              "proxy1",
+			},
+			wantErr: false,
+		},
+		{
+			name:    "invalid URL rewrite rules",
+			request: model.FeedCreationRequest{UrlRewriteRules: "invalid"},
+			wantErr: true,
+		},
+		{
+			name:    "invalid block filter rules",
+			request: model.FeedCreationRequest{BlockFilterEntryRules: "=foo"},
+			wantErr: true,
+		},
+		{
+			name:    "invalid keep filter rules",
+			request: model.FeedCreationRequest{KeepFilterEntryRules: "EntryTitle=["},
+			wantErr: true,
+		},
+		{
+			name:    "invalid rewrite rules",
+			request: model.FeedCreationRequest{RewriteRules: "unknown_rule"},
+			wantErr: true,
+		},
+		{
+			name:    "invalid scraper rules",
+			request: model.FeedCreationRequest{ScraperRules: "div["},
+			wantErr: true,
+		},
+		{
+			name:    "invalid proxy URL",
+			request: model.FeedCreationRequest{ProxyURL: "example.org"},
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := ValidateFeedSettings(t.Context(), &tc.request)
+			if tc.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+		})
+	}
+}

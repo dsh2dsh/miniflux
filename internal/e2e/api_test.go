@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"miniflux.app/v2/internal/api"
 	"miniflux.app/v2/internal/client"
 	"miniflux.app/v2/internal/model"
 )
@@ -615,7 +616,7 @@ func (self *TestSuite) TestFeedCreationWithoutCategory(t *testing.T) {
   </body>
 </opml>`
 
-	err = self.client.Import(io.NopCloser(bytes.NewReader([]byte(opml))))
+	_, err = self.client.Import(io.NopCloser(bytes.NewReader([]byte(opml))))
 	self.T().Log(err)
 	self.Require().ErrorIs(err, client.ErrNotFound,
 		"Import feeds without default category should not be allowed")
@@ -1039,7 +1040,7 @@ func (self *TestSuite) TestExportEndpoint(t *testing.T) {
 		"Invalid OPML export")
 }
 
-func (self *TestSuite) TestImportEndpoint(t *testing.T) {
+func (self *TestSuite) TestImportEndpoint_ok(t *testing.T) {
 	data := `<?xml version="1.0" encoding="UTF-8"?>
 <opml version="2.0">
   <body>
@@ -1049,8 +1050,54 @@ func (self *TestSuite) TestImportEndpoint(t *testing.T) {
   </body>
 </opml>`
 
-	bytesReader := bytes.NewReader([]byte(data))
-	self.Require().NoError(self.client.Import(io.NopCloser(bytesReader)))
+	f := io.NopCloser(strings.NewReader(data))
+	R(t).NoError2(self.client.Import(f))
+}
+
+func (self *TestSuite) TestImportEndpoint_invalid(t *testing.T) {
+	data := `<?xml version="1.0" encoding="UTF-8"?>
+	<opml version="2.0" xmlns:miniflux="https://miniflux.app/opml">
+		<body>
+			<outline text="Valid Category">
+				<outline title="Valid" xmlUrl="https://example.org/valid.xml"></outline>
+				<outline title="Duplicate" xmlUrl="https://example.org/valid.xml"></outline>
+			</outline>
+			<outline text="Invalid Category">
+				<outline title="Unsupported scheme" xmlUrl="feed://example.org/feed.xml"></outline>
+				<outline title="Invalid rule" xmlUrl="https://example.org/invalid-rule.xml" miniflux:keepFilterEntryRules="Title=["></outline>
+			</outline>
+		</body>
+	</opml>`
+
+	f := io.NopCloser(strings.NewReader(data))
+	result := R(t).NoError2(self.client.Import(f))
+	require.Len(t, result.Skipped, 2, "Unexpected number of skipped feeds")
+
+	expected := api.ImportFeedsResponse{
+		Message:  "Feeds imported successfully",
+		Created:  1,
+		Existing: 1,
+		Skipped: []api.ImportSkippedFeed{
+			{
+				FeedURL: "feed://example.org/feed.xml",
+				Error:   "Invalid feed URL.",
+			},
+			{
+				FeedURL: "https://example.org/invalid-rule.xml",
+				Error:   "The keep list rule is invalid: parse rule set=1 line=1: compile rule regexp \"[\": error parsing regexp: missing closing ]: `[`",
+			},
+		},
+	}
+	assert.Equal(t, &expected, result, "Unexpected import response")
+
+	categories := R(t).NoError2(self.client.Categories())
+	titles := make([]string, len(categories))
+	for i, category := range categories {
+		titles[i] = category.Title
+	}
+	slices.Sort(titles)
+	assert.Equal(t, []string{"All", "Valid Category"}, titles,
+		"Unexpected categories")
 }
 
 func (self *TestSuite) TestDiscoverSubscriptionsEndpoint(t *testing.T) {

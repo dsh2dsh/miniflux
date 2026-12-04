@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"miniflux.app/v2/internal/api"
 	"miniflux.app/v2/internal/model"
 )
 
@@ -636,16 +637,26 @@ func (c *Client) ExportContext(ctx context.Context) ([]byte, error) {
 }
 
 // Import imports an OPML file.
-func (c *Client) Import(f io.ReadCloser) error {
+func (c *Client) Import(f io.ReadCloser) (*api.ImportFeedsResponse, error) {
 	ctx, cancel := withDefaultTimeout()
 	defer cancel()
 	return c.ImportContext(ctx, f)
 }
 
 // ImportContext imports an OPML file.
-func (c *Client) ImportContext(ctx context.Context, f io.ReadCloser) error {
-	_, err := c.request.PostFile(ctx, "/v1/import", f)
-	return err
+func (c *Client) ImportContext(ctx context.Context, f io.ReadCloser,
+) (*api.ImportFeedsResponse, error) {
+	body, err := c.request.PostFile(ctx, "/v1/import", f)
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+
+	var result *api.ImportFeedsResponse
+	if err := json.NewDecoder(body).Decode(&result); err != nil {
+		return nil, fmt.Errorf("miniflux: response error (%w)", err)
+	}
+	return result, err
 }
 
 // Feed gets a feed.

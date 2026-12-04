@@ -54,7 +54,13 @@ func ValidateFeedCreation(ctx context.Context, store *storage.Storage,
 	} else if !exists {
 		return locale.NewLocalizedError("error.feed_category_not_found")
 	}
+	return ValidateFeedSettings(ctx, r)
+}
 
+// ValidateFeedSettings validates the feed creation settings that do not depend
+// on stored data.
+func ValidateFeedSettings(ctx context.Context, r *model.FeedCreationRequest,
+) locale.Error {
 	if r.ProxyURL != "" && config.FindProxy(r.ProxyURL) == nil {
 		return locale.NewLocalizedError("error.invalid_feed_proxy_url")
 	}
