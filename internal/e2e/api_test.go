@@ -618,7 +618,7 @@ func (self *TestSuite) TestFeedCreationWithoutCategory(t *testing.T) {
 
 	_, err = self.client.Import(io.NopCloser(bytes.NewReader([]byte(opml))))
 	self.T().Log(err)
-	self.Require().ErrorIs(err, client.ErrNotFound,
+	self.Require().ErrorIs(err, client.ErrBadRequest,
 		"Import feeds without default category should not be allowed")
 }
 
