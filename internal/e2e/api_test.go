@@ -5,6 +5,7 @@ package e2e
 import (
 	"bytes"
 	"io"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -1519,14 +1520,16 @@ func (self *TestSuite) TestToggleBookmarkEndpoint(t *testing.T) {
 	entries := self.feedEntries(t, feedID, func(filter *client.Filter) {
 		filter.Limit = 1
 	})
-	self.Require().NotEmpty(entries)
+	require.NotEmpty(t, entries)
 
-	self.Require().NoError(self.client.ToggleBookmark(entries[0].ID))
+	require.NoError(t, self.client.ToggleBookmark(entries[0].ID))
 
-	entry, err := self.client.Entry(entries[0].ID)
-	self.Require().NoError(err)
-	self.Require().NotNil(entry)
+	entry := R(t).NoError2(self.client.Entry(entries[0].ID))
 	self.True(entry.Starred, "The entry should be bookmarked")
+
+	require.ErrorIs(t, self.client.ToggleBookmark(int64(math.MaxInt64)),
+		client.ErrNotFound,
+		"Expected Not Found when toggling the starred flag of a non existent entry")
 }
 
 func (self *TestSuite) TestSaveEntryEndpoint(t *testing.T) {

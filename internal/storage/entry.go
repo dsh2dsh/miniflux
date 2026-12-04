@@ -536,21 +536,17 @@ UPDATE entries
 
 // ToggleBookmark toggles entry bookmark value.
 func (s *Storage) ToggleBookmark(ctx context.Context, userID, entryID int64,
-) error {
+) (int64, error) {
 	result, err := s.db.Exec(ctx, `
 UPDATE entries
    SET starred = NOT starred, changed_at=now()
  WHERE user_id=$1 AND id=$2`,
 		userID, entryID)
 	if err != nil {
-		return fmt.Errorf(
+		return 0, fmt.Errorf(
 			`store: unable to toggle bookmark flag for entry #%d: %w`, entryID, err)
 	}
-
-	if result.RowsAffected() == 0 {
-		return errors.New(`store: nothing has been updated`)
-	}
-	return nil
+	return result.RowsAffected(), nil
 }
 
 // FlushHistory changes all entries with the status "read" to "removed".

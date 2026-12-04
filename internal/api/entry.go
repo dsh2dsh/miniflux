@@ -97,9 +97,11 @@ func (h *handler) setEntryStatus(w http.ResponseWriter, r *http.Request) error {
 
 func (h *handler) toggleBookmark(w http.ResponseWriter, r *http.Request) error {
 	id := request.RouteInt64Param(r, "entryID")
-	err := h.store.ToggleBookmark(r.Context(), request.UserID(r), id)
+	n, err := h.store.ToggleBookmark(r.Context(), request.UserID(r), id)
 	if err != nil {
 		return err
+	} else if n == 0 {
+		return response.ErrNotFound
 	}
 	return nil
 }
