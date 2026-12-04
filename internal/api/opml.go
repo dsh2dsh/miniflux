@@ -29,7 +29,7 @@ func (h *handler) exportFeeds(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) importFeeds(w http.ResponseWriter, r *http.Request,
 ) (*ImportFeedsResponse, error) {
-	r.Body.Close()
+	defer r.Body.Close()
 
 	opmlHandler := opml.NewHandler(h.store)
 	result, err := opmlHandler.Import(r.Context(), request.UserID(r), r.Body)
