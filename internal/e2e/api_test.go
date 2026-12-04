@@ -269,6 +269,22 @@ func (self *TestSuite) TestUpdateUserEndpoint(t *testing.T) {
 					"google reader password is empty")
 			},
 		},
+		{
+			name: "invalid date filter",
+			req: model.UserModificationRequest{
+				KeepFilterEntryRules: new("EntryDate=max-age:30days"),
+			},
+			wantErr: true,
+		},
+		{
+			name: "valid date filter",
+			req: model.UserModificationRequest{
+				KeepFilterEntryRules: new("EntryDate=max-age:30d"),
+			},
+			assert: func(t *testing.T, user *model.User) {
+				assert.Equal(t, "EntryDate=max-age:30d", user.KeepFilterEntryRules)
+			},
+		},
 	}
 
 	for _, tt := range tests {

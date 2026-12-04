@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"miniflux.app/v2/internal/model"
 )
@@ -139,6 +140,10 @@ func (self *Rule) init() error {
 		}
 		self.re = re
 	case "entrydate", "date":
+		_, err := MatchDatePattern(self.filter, time.Now())
+		if err != nil {
+			return err
+		}
 	default:
 		return fmt.Errorf("unknown field %q", self.field)
 	}
@@ -154,7 +159,8 @@ func (self *Rule) Match(entry *model.Entry) bool {
 	case "entrycontent", "content":
 		return self.re.MatchString(entry.Content)
 	case "entrydate", "date":
-		return matchDatePattern(self.filter, entry.Date)
+		matched, _ := MatchDatePattern(self.filter, entry.Date)
+		return matched
 	case "entrytag", "tag":
 		return slices.ContainsFunc(entry.Tags, func(tag string) bool {
 			return self.re.MatchString(tag)

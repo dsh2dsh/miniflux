@@ -5,6 +5,7 @@ package filter
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -16,6 +17,9 @@ import (
 	"miniflux.app/v2/internal/logging"
 	"miniflux.app/v2/internal/model"
 )
+
+// ErrInvalidDatePattern is returned when an EntryDate rule value cannot be parsed.
+var ErrInvalidDatePattern = errors.New("filter: invalid date pattern")
 
 func DeleteEntries(ctx context.Context, user *model.User, feed *model.Feed,
 	opts ...Option,
@@ -127,52 +131,52 @@ func (self *feedFilter) blockMarkRead() bool {
 	return config.BlockMarkRead() || self.feed.BlockMarkRead()
 }
 
-func matchDatePattern(pattern string, entryDate time.Time) bool {
+func MatchDatePattern(pattern string, entryDate time.Time) (bool, error) {
 	if pattern == "future" {
-		return entryDate.After(time.Now())
+		return entryDate.After(time.Now()), nil
 	}
 
 	ruleType, inputDate, found := strings.Cut(pattern, ":")
 	if !found {
-		return false
+		return false, ErrInvalidDatePattern
 	}
 
 	switch strings.ToLower(ruleType) {
 	case "before":
 		targetDate, err := time.Parse("2006-01-02", inputDate)
 		if err != nil {
-			return false
+			return false, fmt.Errorf("%w: %w", ErrInvalidDatePattern, err)
 		}
-		return entryDate.Before(targetDate)
+		return entryDate.Before(targetDate), nil
 	case "after":
 		targetDate, err := time.Parse("2006-01-02", inputDate)
 		if err != nil {
-			return false
+			return false, fmt.Errorf("%w: %w", ErrInvalidDatePattern, err)
 		}
-		return entryDate.After(targetDate)
+		return entryDate.After(targetDate), nil
 	case "between":
 		d1, d2, found := strings.Cut(inputDate, ",")
 		if !found {
-			return false
+			return false, ErrInvalidDatePattern
 		}
 		startDate, err := time.Parse("2006-01-02", d1)
 		if err != nil {
-			return false
+			return false, fmt.Errorf("%w: %w", ErrInvalidDatePattern, err)
 		}
 		endDate, err := time.Parse("2006-01-02", d2)
 		if err != nil {
-			return false
+			return false, fmt.Errorf("%w: %w", ErrInvalidDatePattern, err)
 		}
-		return entryDate.After(startDate) && entryDate.Before(endDate)
+		return entryDate.After(startDate) && entryDate.Before(endDate), nil
 	case "max-age":
 		duration, err := parseDuration(inputDate)
 		if err != nil {
-			return false
+			return false, err
 		}
 		cutoffDate := time.Now().Add(-duration)
-		return entryDate.Before(cutoffDate)
+		return entryDate.Before(cutoffDate), nil
 	}
-	return false
+	return false, nil
 }
 
 func parseDuration(duration string) (time.Duration, error) {
@@ -181,7 +185,8 @@ func parseDuration(duration string) (time.Duration, error) {
 	if s, ok := strings.CutSuffix(duration, "d"); ok {
 		days, err := strconv.Atoi(s)
 		if err != nil {
-			return 0, fmt.Errorf("reader/filter: parse days %q: %w", duration, err)
+			return 0, fmt.Errorf("%w: parse days %q: %w", ErrInvalidDatePattern,
+				duration, err)
 		}
 		return time.Duration(days) * 24 * time.Hour, nil
 	}
@@ -189,7 +194,8 @@ func parseDuration(duration string) (time.Duration, error) {
 	// For other durations (hours, minutes, seconds), use Go's built-in parser.
 	d, err := time.ParseDuration(duration)
 	if err != nil {
-		return 0, fmt.Errorf("reader/filter: parse duration %q: %w", duration, err)
+		return 0, fmt.Errorf("%w: parse duration %q: %w", ErrInvalidDatePattern,
+			duration, err)
 	}
 	return d, nil
 }

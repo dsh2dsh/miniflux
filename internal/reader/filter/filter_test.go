@@ -302,8 +302,8 @@ func TestBlockingEntries(t *testing.T) {
 					{Date: time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)},
 				},
 			},
-			user:     model.User{BlockFilterEntryRules: "EntryDate=max-age:invalid"},
-			expected: 1,
+			user: model.User{BlockFilterEntryRules: "EntryDate=max-age:invalid"},
+			err:  true,
 		},
 		{
 			feed: model.Feed{
@@ -719,6 +719,7 @@ func TestAllowEntries(t *testing.T) {
 			user: model.User{
 				KeepFilterEntryRules: "EntryDate=before:invalid-date",
 			},
+			err: true,
 			// invalid date format
 		},
 		{
@@ -741,6 +742,7 @@ func TestAllowEntries(t *testing.T) {
 			user: model.User{
 				KeepFilterEntryRules: "EntryDate=after:invalid-date",
 			},
+			err: true,
 			// invalid date format
 		},
 		{
@@ -776,6 +778,7 @@ func TestAllowEntries(t *testing.T) {
 			user: model.User{
 				KeepFilterEntryRules: "EntryDate=between:invalid-date,2024-03-15",
 			},
+			err: true,
 			// invalid date format
 		},
 		{
@@ -788,6 +791,7 @@ func TestAllowEntries(t *testing.T) {
 			user: model.User{
 				KeepFilterEntryRules: "EntryDate=between:2024-03-15,invalid-date",
 			},
+			err: true,
 			// invalid date format
 		},
 		{
@@ -800,6 +804,7 @@ func TestAllowEntries(t *testing.T) {
 			user: model.User{
 				KeepFilterEntryRules: "EntryDate=between:2024-03-15",
 			},
+			err: true,
 			// missing second date in range
 		},
 		// Test max-age filter
@@ -822,6 +827,7 @@ func TestAllowEntries(t *testing.T) {
 				},
 			},
 			user: model.User{KeepFilterEntryRules: "EntryDate=max-age:invalid"},
+			err:  true,
 			// Invalid duration format
 		},
 		{
@@ -832,6 +838,7 @@ func TestAllowEntries(t *testing.T) {
 				},
 			},
 			user: model.User{KeepFilterEntryRules: "EntryDate=abcd"},
+			err:  true,
 			// no colon in rule value
 		},
 		{
