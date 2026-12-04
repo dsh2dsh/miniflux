@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 
-	"miniflux.app/v2/internal/http/response"
 	"miniflux.app/v2/internal/locale"
 	"miniflux.app/v2/internal/model"
 	"miniflux.app/v2/internal/storage"
@@ -104,7 +103,7 @@ func (h *Handler) Import(ctx context.Context, userID int64, data io.Reader,
 		if err != nil {
 			return nil, err
 		} else if category == nil {
-			return nil, response.ErrNotFound
+			return nil, ErrNoCategory
 		}
 
 		feed := &model.Feed{
@@ -118,7 +117,7 @@ func (h *Handler) Import(ctx context.Context, userID int64, data io.Reader,
 		applySubscriptionSettings(feed, subscription)
 
 		if err := h.store.CreateFeed(ctx, feed); err != nil {
-			return nil, fmt.Errorf(`opml: unable to create this feed: %q`, subscription.FeedURL)
+			return nil, fmt.Errorf(`opml: unable to create this feed %q: %w`, subscription.FeedURL, err)
 		}
 		result.Created++
 	}
@@ -145,8 +144,8 @@ func (h *Handler) resolveCategory(ctx context.Context, userID int64,
 		category, err = h.store.CreateCategory(ctx, userID,
 			&model.CategoryCreationRequest{Title: categoryName})
 		if err != nil {
-			return nil, fmt.Errorf(`opml: unable to create this category: %q`,
-				categoryName)
+			return nil, fmt.Errorf(`opml: unable to create this category %q: %w`,
+				categoryName, err)
 		}
 	}
 	return category, nil

@@ -10,10 +10,16 @@ import (
 	"io"
 
 	"golang.org/x/net/html/charset"
+
+	"miniflux.app/v2/internal/http/response"
 )
 
 // ErrInvalidDocument is returned when the OPML document cannot be parsed.
-var ErrInvalidDocument = errors.New("opml: invalid document")
+var (
+	ErrInvalidDocument = errors.New("opml: invalid document")
+	ErrNoCategory      = fmt.Errorf("opml: feed category not found: %w",
+		response.ErrNotFound)
+)
 
 // parse reads an OPML file and returns a list of subscription.
 func parse(data io.Reader) ([]subcription, error) {

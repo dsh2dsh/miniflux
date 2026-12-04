@@ -4,10 +4,12 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 
 	"miniflux.app/v2/internal/http/request"
 	"miniflux.app/v2/internal/http/response"
+	"miniflux.app/v2/internal/locale"
 	"miniflux.app/v2/internal/reader/opml"
 )
 
@@ -27,10 +29,18 @@ func (h *handler) exportFeeds(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) importFeeds(w http.ResponseWriter, r *http.Request,
 ) (*ImportFeedsResponse, error) {
+	r.Body.Close()
+
 	opmlHandler := opml.NewHandler(h.store)
 	result, err := opmlHandler.Import(r.Context(), request.UserID(r), r.Body)
-	r.Body.Close()
 	if err != nil {
+		switch {
+		case errors.Is(err, opml.ErrInvalidDocument):
+			return nil, response.WrapBadRequest(err)
+		case errors.Is(err, opml.ErrNoCategory):
+			return nil, response.WrapBadRequest(
+				locale.NewLocalizedError("error.feed_category_not_found"))
+		}
 		return nil, err
 	}
 

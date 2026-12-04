@@ -1054,7 +1054,7 @@ func (self *TestSuite) TestImportEndpoint_ok(t *testing.T) {
 	R(t).NoError2(self.client.Import(f))
 }
 
-func (self *TestSuite) TestImportEndpoint_invalid(t *testing.T) {
+func (self *TestSuite) TestImportEndpoint_invalidFeeds(t *testing.T) {
 	data := `<?xml version="1.0" encoding="UTF-8"?>
 	<opml version="2.0" xmlns:miniflux="https://miniflux.app/opml">
 		<body>
@@ -1098,6 +1098,21 @@ func (self *TestSuite) TestImportEndpoint_invalid(t *testing.T) {
 	slices.Sort(titles)
 	assert.Equal(t, []string{"All", "Valid Category"}, titles,
 		"Unexpected categories")
+}
+
+func (self *TestSuite) TestImportEndpoint_invalidDoc(t *testing.T) {
+	inputs := [...]string{
+		"",
+		"not xml",
+		`<rss version="2.0"><channel></channel></rss>`,
+	}
+
+	for _, data := range inputs {
+		f := io.NopCloser(strings.NewReader(data))
+		_, err := self.client.Import(f)
+		require.ErrorIs(t, err, client.ErrBadRequest,
+			"Unexpected error for document %q", data)
+	}
 }
 
 func (self *TestSuite) TestDiscoverSubscriptionsEndpoint(t *testing.T) {
