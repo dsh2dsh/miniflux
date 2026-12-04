@@ -11,6 +11,16 @@
 {{ if .errorMessage }}
     <div role="alert" class="alert alert-error">{{ .errorMessage }}</div>
 {{ end }}
+{{ if .skippedFeeds }}
+    <div role="alert" class="alert alert-error">
+        <p>{{ t "error.opml_feeds_skipped" }}</p>
+        <ul>
+        {{ range .skippedFeeds }}
+            <li>{{ .FeedURL }}: {{ .Reason }}</li>
+        {{ end }}
+        </ul>
+    </div>
+{{ end }}
 
 <form action="{{ route "uploadOPML" }}" method="post" enctype="multipart/form-data" hx-boost="true">
     <label for="form-file">{{ t "form.import.label.file" }}</label>
