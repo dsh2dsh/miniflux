@@ -482,16 +482,6 @@ func TestSanitizeContent(t *testing.T) {
 			expected: `<iframe src="https://www.invidious.custom/embed/Bf2W84jrGqs" width="560" height="314" allowfullscreen="allowfullscreen" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
 		},
 		{
-			name:     "vimeo with query",
-			input:    `<iframe src="https://player.vimeo.com/video/123456?title=0&amp;byline=0"></iframe>`,
-			expected: `<iframe src="https://player.vimeo.com/video/123456?title=0&amp;byline=0&amp;dnt=1" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
-		},
-		{
-			name:     "vimeo without query",
-			input:    `<iframe src="https://player.vimeo.com/video/123456"></iframe>`,
-			expected: `<iframe src="https://player.vimeo.com/video/123456?dnt=1" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
-		},
-		{
 			name:     "replace noscript",
 			input:    `<p>Before paragraph.</p><noscript>Inside <code>noscript</code> tag with an image: <img src="http://example.org/" alt="Test" loading="lazy"></noscript><p>After paragraph.</p>`,
 			expected: `<p>Before paragraph.</p><p>After paragraph.</p>`,
@@ -621,5 +611,81 @@ func TestIframeRejectsNonWebSchemes(t *testing.T) {
 			assert.Equal(t, tt.expected, SanitizeContent(input, pageURL),
 				"Unsafe iframe was preserved: %s", tt.input)
 		})
+	}
+}
+
+func TestVimeoIframeRewrite(t *testing.T) {
+	testCases := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "fragment",
+			input:    `<iframe src="https://player.vimeo.com/video/123456#chapter"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?dnt=1#chapter" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+		{
+			name:     "query and fragment",
+			input:    `<iframe src="https://player.vimeo.com/video/123456?title=0&byline=0#chapter"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?byline=0&amp;dnt=1&amp;title=0#chapter" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+		{
+			name:     "replace disabled dnt",
+			input:    `<iframe src="https://player.vimeo.com/video/123456?dnt=0&title=0#chapter"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?dnt=1&amp;title=0#chapter" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+		{
+			name:     "keep enabled dnt",
+			input:    `<iframe src="https://player.vimeo.com/video/123456?title=0&dnt=1"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?dnt=1&amp;title=0" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+		{
+			name:     "remove duplicate dnt values",
+			input:    `<iframe src="https://player.vimeo.com/video/123456?dnt=1&dnt=0&title=0"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?dnt=1&amp;title=0" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+		{
+			name:     "query without fragment",
+			input:    `<iframe src="https://player.vimeo.com/video/123456?title=0&byline=0"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?byline=0&amp;dnt=1&amp;title=0" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+		{
+			name:     "without query or fragment",
+			input:    `<iframe src="https://player.vimeo.com/video/123456"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?dnt=1" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+		{
+			name:     "query with semicolons",
+			input:    `<iframe src="https://player.vimeo.com/video/123456?title=0;byline=0#chapter"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?dnt=1#chapter" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+		{
+			name:     "query with invalid escape",
+			input:    `<iframe src="https://player.vimeo.com/video/123456?dnt=0&x=%zz"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?dnt=1" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+		{
+			name:     "query with bare flags",
+			input:    `<iframe src="https://player.vimeo.com/video/123456?autoplay&muted"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?autoplay=&amp;dnt=1&amp;muted=" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+		{
+			name:     "other parameters encoding",
+			input:    `<iframe src="https://player.vimeo.com/video/123456?h=abc,d:e&dnt=0"></iframe>`,
+			expected: `<iframe src="https://player.vimeo.com/video/123456?dnt=1&amp;h=abc%2Cd%3Ae" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" credentialless=""></iframe>`,
+		},
+	}
+
+	pageURL, err := url.Parse("https://example.org/")
+	require.NoError(t, err)
+
+	require.NoError(t, config.Load(""))
+
+	for _, testCase := range testCases {
+		require.True(t, t.Run(testCase.name, func(t *testing.T) {
+			assert.Equal(t, testCase.expected,
+				SanitizeContent(testCase.input, pageURL))
+		}), "test %q failed", testCase.name)
 	}
 }

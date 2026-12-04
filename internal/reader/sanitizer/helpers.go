@@ -266,9 +266,12 @@ func rewriteVimeo(u *url.URL) bool {
 
 	if u.RawQuery == "" {
 		u.RawQuery = "dnt=1"
-	} else {
-		u.RawQuery += "&dnt=1"
+		return true
 	}
+
+	query := u.Query()
+	query.Set("dnt", "1")
+	u.RawQuery = query.Encode()
 	return true
 }
 
