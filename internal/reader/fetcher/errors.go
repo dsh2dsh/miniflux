@@ -36,20 +36,22 @@ func LocalizedError(err error) locale.Error {
 		return nil
 	}
 
+	// Client returns a *url.Error, which isNetworkError matches, so more specific
+	// error handlers must come first.
 	const msgFmt = "reader/fetcher: http client error: %w"
 	switch {
 	case sslError(err):
 		return locale.NewLocalizedErrorWrapper(
 			fmt.Errorf(msgFmt, err), "error.tls_error", err)
-	case networkError(err):
-		return locale.NewLocalizedErrorWrapper(
-			fmt.Errorf(msgFmt, err), "error.network_operation", err)
 	case os.IsTimeout(err):
 		return locale.NewLocalizedErrorWrapper(
 			fmt.Errorf(msgFmt, err), "error.network_timeout", err)
 	case errors.Is(err, io.EOF):
 		return locale.NewLocalizedErrorWrapper(
 			fmt.Errorf(msgFmt, err), "error.http_empty_response")
+	case networkError(err):
+		return locale.NewLocalizedErrorWrapper(
+			fmt.Errorf(msgFmt, err), "error.network_operation", err)
 	}
 	return locale.NewLocalizedErrorWrapper(
 		fmt.Errorf(msgFmt, err), "error.http_client_error", err)
