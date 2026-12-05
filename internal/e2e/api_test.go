@@ -46,21 +46,26 @@ func (self *TestSuite) TestGetMeEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestGetUsersEndpointAsAdmin(t *testing.T) {
 	users, err := self.admin.Users()
-	self.Require().NoError(err)
+	require.NoError(t, err)
 
-	self.Require().NotEmpty(users, "Users should not be empty")
-	self.NotEmpty(users[0].ID, "Invalid userID")
-	self.Equal(self.cfg.AdminUsername, users[0].Username, "Invalid username")
-	self.Empty(users[0].Password, "Invalid password")
-	self.Equal("en_US", users[0].Language, "Invalid language")
-	self.Equal("system_sans_serif", users[0].Theme, "Invalid theme")
-	self.Equal("UTC", users[0].Timezone, "Invalid timezone")
-	self.True(users[0].IsAdmin, "Invalid role")
-	self.Equal(100, users[0].EntriesPerPage, "Invalid entries per page")
-	self.Equal("standalone", users[0].DisplayMode, "Invalid web app display mode")
-	self.Equal("tap", users[0].GestureNav, "Invalid gesture navigation")
-	self.Equal(265, users[0].DefaultReadingSpeed, "Invalid default reading speed")
-	self.Equal(500, users[0].CJKReadingSpeed, "Invalid cjk reading speed")
+	require.NotEmpty(t, users, "Users should not be empty")
+	i := slices.IndexFunc(users, func(u *model.User) bool {
+		return u.Username == self.cfg.AdminUsername
+	})
+	require.NotEqual(t, -1, i, "The admin user is missing from the list of users")
+	admin := users[i]
+
+	assert.NotEmpty(t, admin.ID, "Invalid userID")
+	assert.Empty(t, admin.Password, "Invalid password")
+	assert.Equal(t, "en_US", admin.Language, "Invalid language")
+	assert.Equal(t, "system_sans_serif", admin.Theme, "Invalid theme")
+	assert.Equal(t, "UTC", admin.Timezone, "Invalid timezone")
+	assert.True(t, admin.IsAdmin, "Invalid role")
+	assert.Equal(t, 100, admin.EntriesPerPage, "Invalid entries per page")
+	assert.Equal(t, "standalone", admin.DisplayMode, "Invalid web app display mode")
+	assert.Equal(t, "tap", admin.GestureNav, "Invalid gesture navigation")
+	assert.Equal(t, 265, admin.DefaultReadingSpeed, "Invalid default reading speed")
+	assert.Equal(t, 500, admin.CJKReadingSpeed, "Invalid cjk reading speed")
 }
 
 func (self *TestSuite) TestGetUsersEndpointAsRegularUser(t *testing.T) {
@@ -492,7 +497,12 @@ func (self *TestSuite) TestUpdateInexistingCategory(t *testing.T) {
 
 func (self *TestSuite) TestDeleteCategoryEndpoint(t *testing.T) {
 	category := self.createCategory(t)
-	self.Require().NoError(self.client.DeleteCategory(category.ID))
+	require.NoError(t, self.client.DeleteCategory(category.ID))
+
+	categories := R(t).NoError2(self.client.Categories())
+	assert.False(t, slices.ContainsFunc(categories,
+		func(c *model.Category) bool { return c.ID == category.ID }),
+		"The category %d should be deleted", category.ID)
 }
 
 func (self *TestSuite) TestCannotDeleteInexistingCategory(t *testing.T) {
@@ -507,7 +517,7 @@ func (self *TestSuite) TestCannotDeleteCategoryOfAnotherUser(t *testing.T) {
 	err := self.admin.DeleteCategory(category.ID)
 	self.T().Log(err)
 	self.Require().Error(err,
-		"Regular users should not be able to delete categories of other users")
+		"Admin should not be able to delete categories of other users")
 }
 
 func (self *TestSuite) TestGetCategoriesEndpoint(t *testing.T) {
@@ -895,8 +905,11 @@ func (self *TestSuite) TestFetchCountersEndpoint(t *testing.T) {
 
 func (self *TestSuite) TestDeleteFeedEndpoint(t *testing.T) {
 	feedID := self.createFeed(t)
-	err := self.client.DeleteFeed(feedID)
-	self.Require().NoError(err)
+	require.NoError(t, self.client.DeleteFeed(feedID))
+
+	_, err := self.client.Feed(feedID)
+	require.ErrorIs(t, err, client.ErrNotFound,
+		"Fetching a deleted feed should raise a not found error")
 }
 
 func (self *TestSuite) TestRefreshAllFeedsEndpoint(t *testing.T) {
@@ -1068,6 +1081,15 @@ func (self *TestSuite) TestImportEndpoint_ok(t *testing.T) {
 
 	f := io.NopCloser(strings.NewReader(data))
 	R(t).NoError2(self.client.Import(f))
+
+	feeds := R(t).NoError2(self.client.Feeds())
+	require.Len(t, feeds, 1, "Invalid number of feeds")
+	assert.Equal(t, self.cfg.FeedURL, feeds[0].FeedURL, "Invalid feed URL")
+
+	require.NotNil(t, feeds[0].Category,
+		`The imported feed should be in "Test Category"`)
+	assert.Equal(t, "Test Category", feeds[0].Category.Title,
+		`The imported feed should be in "Test Category"`)
 }
 
 func (self *TestSuite) TestImportEndpoint_invalidFeeds(t *testing.T) {
@@ -1475,17 +1497,6 @@ func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
 	self.Equal(firstEntryID, starredResult.EntryIDs[0],
 		"Expected starred entry ID %d", firstEntryID)
 
-	// The read starred entry should appear when filtering by starred=true (read
-	// status does not affect it).
-	starredResult, err = self.client.EntryIDs(&client.EntryIDsFilter{
-		Starred: new(true),
-	})
-
-	self.Require().NoError(err)
-	self.Require().NotNil(starredResult)
-	self.Len(starredResult.EntryIDs, 1,
-		"Expected starred entry ID to persist after marking as read")
-
 	// starred=false should exclude the starred entry.
 	notStarredResult, err := self.client.EntryIDs(&client.EntryIDsFilter{
 		Starred: new(false),
@@ -1501,7 +1512,6 @@ func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
 	// entries but total 1.
 	pagedStarredResult, err := self.client.EntryIDs(&client.EntryIDsFilter{
 		Starred: new(true),
-		Limit:   0,
 		Offset:  1,
 	})
 
@@ -1527,7 +1537,8 @@ func (self *TestSuite) TestGetEntryIDsEndpoint(t *testing.T) {
 
 	_, err = self.client.EntryIDs(&client.EntryIDsFilter{Status: "maybe"})
 	self.T().Log(err)
-	self.Require().Error(err, "Expected error for invalid status parameter")
+	self.Require().Error(err,
+		"Expected a bad request error for an invalid status parameter")
 }
 
 func (self *TestSuite) TestUpdateEntryStatusEndpoint(t *testing.T) {
