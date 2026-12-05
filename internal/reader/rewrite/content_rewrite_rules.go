@@ -12,7 +12,7 @@ var (
 
 // List of predefined rewrite rules (alphabetically sorted).
 //
-// See https://miniflux.app/docs/rules.html#rewrite-rules
+// See docs/rules.md#content-rewrite-rules
 var domainRules = map[string][]rule{
 	"abstrusegoose.com":      addImageTitleRules,
 	"amazingsuperpowers.com": addImageTitleRules,
