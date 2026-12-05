@@ -62,7 +62,7 @@ type ItemRef struct {
 
 type StreamIDResponse struct {
 	ItemRefs     []ItemRef `json:"itemRefs"`
-	Continuation int       `json:"continuation,omitempty,string"`
+	Continuation int       `json:"continuation,omitzero,string"`
 }
 
 func (self *StreamIDResponse) IDs() []string {

@@ -62,6 +62,6 @@ func (c *Client) CreateLink(ctx context.Context, entryURL, entryTitle,
 type espialDocument struct {
 	Title  string `json:"title,omitempty"`
 	URL    string `json:"url,omitempty"`
-	ToRead bool   `json:"toread,omitempty"`
+	ToRead bool   `json:"toread,omitzero"`
 	Tags   string `json:"tags,omitempty"`
 }

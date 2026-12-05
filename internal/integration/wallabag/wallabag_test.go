@@ -4,7 +4,8 @@
 package wallabag
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -58,7 +59,8 @@ func TestCreateEntry(t *testing.T) {
 				if strings.Contains(r.URL.Path, "/oauth/v2/token") {
 					// Return success response
 					w.WriteHeader(http.StatusOK)
-					json.NewEncoder(w).Encode(map[string]any{
+					enc := jsontext.NewEncoder(w)
+					json.MarshalEncode(enc, map[string]any{
 						"access_token":  "test-token",
 						"expires_in":    3600,
 						"refresh_token": "token",
@@ -115,7 +117,8 @@ func TestCreateEntry(t *testing.T) {
 				if strings.Contains(r.URL.Path, "/oauth/v2/token") {
 					// Return success response
 					w.WriteHeader(http.StatusOK)
-					json.NewEncoder(w).Encode(map[string]any{
+					enc := jsontext.NewEncoder(w)
+					json.MarshalEncode(enc, map[string]any{
 						"access_token":  "test-token",
 						"expires_in":    3600,
 						"refresh_token": "token",
@@ -195,7 +198,8 @@ func TestCreateEntry(t *testing.T) {
 				if strings.Contains(r.URL.Path, "/oauth/v2/token") {
 					// Return success response
 					w.WriteHeader(http.StatusOK)
-					json.NewEncoder(w).Encode(map[string]any{
+					enc := jsontext.NewEncoder(w)
+					json.MarshalEncode(enc, map[string]any{
 						"access_token":  "test-token",
 						"expires_in":    3600,
 						"refresh_token": "token",

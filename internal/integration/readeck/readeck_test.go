@@ -4,7 +4,7 @@
 package readeck
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"io"
 	"mime/multipart"
 	"net/http"

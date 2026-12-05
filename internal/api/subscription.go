@@ -4,7 +4,8 @@
 package api
 
 import (
-	json_parser "encoding/json"
+	"encoding/json/jsontext"
+	json_parser "encoding/json/v2"
 	"net/http"
 
 	"miniflux.app/v2/internal/http/request"
@@ -18,7 +19,8 @@ import (
 func (h *handler) discoverSubscriptions(w http.ResponseWriter, r *http.Request,
 ) (subscription.Subscriptions, error) {
 	var discovery model.SubscriptionDiscoveryRequest
-	if err := json_parser.NewDecoder(r.Body).Decode(&discovery); err != nil {
+	dec := jsontext.NewDecoder(r.Body)
+	if err := json_parser.UnmarshalDecode(dec, &discovery); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 

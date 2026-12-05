@@ -84,7 +84,7 @@ func (c *Client) SendDiscordMsg(ctx context.Context, feed *model.Feed,
 type discordFields struct {
 	Name   string `json:"name"`
 	Value  string `json:"value"`
-	Inline bool   `json:"inline,omitempty"`
+	Inline bool   `json:"inline,omitzero"`
 }
 
 type discordEmbed struct {

@@ -39,8 +39,8 @@ type feedCreationResponse struct {
 
 type ImportFeedsResponse struct {
 	Message  string              `json:"message,omitempty"`
-	Created  int                 `json:"created,omitempty"`
-	Existing int                 `json:"existing,omitempty"`
+	Created  int                 `json:"created,omitzero"`
+	Existing int                 `json:"existing,omitzero"`
 	Skipped  []ImportSkippedFeed `json:"skipped,omitempty"`
 }
 

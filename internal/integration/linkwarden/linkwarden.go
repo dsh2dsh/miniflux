@@ -27,7 +27,7 @@ type linkwardenCollection struct {
 type linkwardenRequest struct {
 	URL        string                `json:"url"`
 	Name       string                `json:"name"`
-	Collection *linkwardenCollection `json:"collection,omitempty"`
+	Collection *linkwardenCollection `json:"collection,omitzero"`
 }
 
 func NewClient(baseURL, apiKey string, collectionID *int64) *Client {

@@ -5,7 +5,8 @@ package oauth2
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 
@@ -73,8 +74,8 @@ func (g *googleProvider) Profile(ctx context.Context, code, codeVerifier string)
 	}
 
 	var user googleProfile
-	decoder := json.NewDecoder(resp.Body)
-	if err := decoder.Decode(&user); err != nil {
+	decoder := jsontext.NewDecoder(resp.Body)
+	if err := json.UnmarshalDecode(decoder, &user); err != nil {
 		return nil, fmt.Errorf("google: unable to unserialize Google profile: %w", err)
 	}
 

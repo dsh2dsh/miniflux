@@ -4,7 +4,8 @@
 package api
 
 import (
-	json_parser "encoding/json"
+	"encoding/json/jsontext"
+	json_parser "encoding/json/v2"
 	"errors"
 	"net/http"
 
@@ -68,7 +69,8 @@ func (h *handler) getEntry(w http.ResponseWriter, r *http.Request,
 
 func (h *handler) setEntryStatus(w http.ResponseWriter, r *http.Request) error {
 	var updateRequest model.EntriesStatusUpdateRequest
-	if err := json_parser.NewDecoder(r.Body).Decode(&updateRequest); err != nil {
+	dec := jsontext.NewDecoder(r.Body)
+	if err := json_parser.UnmarshalDecode(dec, &updateRequest); err != nil {
 		return response.WrapBadRequest(err)
 	}
 
@@ -132,7 +134,8 @@ func (h *handler) saveEntry(w http.ResponseWriter, r *http.Request) error {
 func (h *handler) updateEntry(w http.ResponseWriter, r *http.Request,
 ) (*model.Entry, error) {
 	var updateRequest model.EntryUpdateRequest
-	if err := json_parser.NewDecoder(r.Body).Decode(&updateRequest); err != nil {
+	dec := jsontext.NewDecoder(r.Body)
+	if err := json_parser.UnmarshalDecode(dec, &updateRequest); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 

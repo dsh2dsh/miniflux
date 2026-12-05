@@ -14,13 +14,13 @@ type Category struct {
 	Extra        CategoryExtra `json:"extra,omitzero" db:"extra"`
 
 	// Pointers are needed to avoid breaking /v1/categories?counts=true
-	FeedCount   *int `json:"feed_count,omitempty" db:"feed_count"`
-	TotalUnread *int `json:"total_unread,omitempty" db:"total_unread"`
+	FeedCount   *int `json:"feed_count,omitzero" db:"feed_count"`
+	TotalUnread *int `json:"total_unread,omitzero" db:"total_unread"`
 }
 
 type CategoryExtra struct {
 	BlockFilter string `json:"block_filter,omitempty"`
-	HideLabel   bool   `json:"hide_label,omitempty"`
+	HideLabel   bool   `json:"hide_label,omitzero"`
 }
 
 func (self *Category) String() string {
@@ -55,7 +55,7 @@ type CategoryModificationRequest struct {
 	Title        *string `json:"title,omitzero"`
 	HideGlobally *bool   `json:"hide_globally,omitzero"`
 	HideLabel    *bool   `json:"hide_label,omitzero"`
-	BlockFilter  *string `json:"block_filter,omitempty"`
+	BlockFilter  *string `json:"block_filter,omitzero"`
 }
 
 func (self *CategoryModificationRequest) Patch(category *Category) {

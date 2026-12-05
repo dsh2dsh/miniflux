@@ -6,7 +6,7 @@ package ntfy
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -125,7 +125,7 @@ type ntfyMessage struct {
 	Message  string       `json:"message"`
 	Title    string       `json:"title"`
 	Tags     []string     `json:"tags,omitempty"`
-	Priority int          `json:"priority,omitempty"`
+	Priority int          `json:"priority,omitzero"`
 	Icon     string       `json:"icon,omitempty"` // https://docs.ntfy.sh/publish/#icons
 	Click    string       `json:"click,omitempty"`
 	Actions  []ntfyAction `json:"actions,omitempty"`

@@ -4,7 +4,8 @@
 package ui
 
 import (
-	stdjson "encoding/json"
+	"encoding/json/jsontext"
+	stdjson "encoding/json/v2"
 	"net/http"
 
 	"miniflux.app/v2/internal/http/request"
@@ -17,7 +18,8 @@ func (h *handler) saveEnclosureProgression(w http.ResponseWriter,
 	r *http.Request,
 ) (map[string]string, error) {
 	var data model.EnclosureUpdateRequest
-	if err := stdjson.NewDecoder(r.Body).Decode(&data); err != nil {
+	dec := jsontext.NewDecoder(r.Body)
+	if err := stdjson.UnmarshalDecode(dec, &data); err != nil {
 		return nil, response.WrapServerError(err)
 	}
 

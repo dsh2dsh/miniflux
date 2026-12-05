@@ -1,7 +1,7 @@
 package sites
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"log/slog"
 	"testing"
 

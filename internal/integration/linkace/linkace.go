@@ -67,6 +67,6 @@ type createItemRequest struct {
 	Title         string   `json:"title,omitempty"`
 	URL           string   `json:"url"`
 	Tags          []string `json:"tags,omitempty"`
-	Private       bool     `json:"is_private,omitempty"`
-	CheckDisabled bool     `json:"check_disabled,omitempty"`
+	Private       bool     `json:"is_private,omitzero"`
+	CheckDisabled bool     `json:"check_disabled,omitzero"`
 }

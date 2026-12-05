@@ -6,7 +6,8 @@ package linktaco
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -117,11 +118,12 @@ func (c *Client) CreateBookmark(ctx context.Context, entryURL, entryTitle,
 	}
 
 	var graphqlResponse struct {
-		Data   json.RawMessage   `json:"data"`
-		Errors []json.RawMessage `json:"errors"`
+		Data   jsontext.Value   `json:"data"`
+		Errors []jsontext.Value `json:"errors"`
 	}
 
-	if err := json.NewDecoder(response.Body()).Decode(&graphqlResponse); err != nil {
+	dec := jsontext.NewDecoder(response.Body())
+	if err := json.UnmarshalDecode(dec, &graphqlResponse); err != nil {
 		return fmt.Errorf("linktaco: unable to decode response: %w", err)
 	}
 

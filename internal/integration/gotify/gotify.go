@@ -38,7 +38,7 @@ func NewClient(baseURL, token string, priority int) *Client {
 type Payload struct {
 	Title    string         `json:"title,omitempty"`
 	Message  string         `json:"message"`
-	Priority int            `json:"priority,omitempty"`
+	Priority int            `json:"priority,omitzero"`
 	Extras   map[string]any `json:"extras,omitempty"`
 }
 

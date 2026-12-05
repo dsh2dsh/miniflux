@@ -42,7 +42,7 @@ type SessionData struct {
 	FlashErrorMessage   string          `json:"flash_error_message,omitempty"`
 	Language            string          `json:"language,omitempty"`
 	Theme               string          `json:"theme,omitempty"`
-	LastForceRefresh    int64           `json:"last_force_refresh,omitempty"`
+	LastForceRefresh    int64           `json:"last_force_refresh,omitzero"`
 	WebAuthnSessionData WebAuthnSession `json:"webauthn_session_data,omitzero"`
 	UserAgent           string          `json:"user_agent,omitempty"`
 	IP                  string          `json:"ip,omitempty"`

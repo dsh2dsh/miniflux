@@ -5,7 +5,8 @@ package client
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"net/http"
@@ -105,7 +106,8 @@ func (c *Client) VersionContext(ctx context.Context) (*VersionResponse, error) {
 	defer body.Close()
 
 	var versionResponse *VersionResponse
-	if err := json.NewDecoder(body).Decode(&versionResponse); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &versionResponse); err != nil {
 		return nil, fmt.Errorf("miniflux: json error (%w)", err)
 	}
 
@@ -128,7 +130,8 @@ func (c *Client) MeContext(ctx context.Context) (*model.User, error) {
 	defer body.Close()
 
 	var user *model.User
-	if err := json.NewDecoder(body).Decode(&user); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &user); err != nil {
 		return nil, fmt.Errorf("miniflux: json error (%w)", err)
 	}
 
@@ -151,7 +154,8 @@ func (c *Client) UsersContext(ctx context.Context) (model.Users, error) {
 	defer body.Close()
 
 	var users model.Users
-	if err := json.NewDecoder(body).Decode(&users); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &users); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -174,7 +178,8 @@ func (c *Client) UserByIDContext(ctx context.Context, userID int64) (*model.User
 	defer body.Close()
 
 	var user model.User
-	if err := json.NewDecoder(body).Decode(&user); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &user); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -197,7 +202,8 @@ func (c *Client) UserByUsernameContext(ctx context.Context, username string) (*m
 	defer body.Close()
 
 	var user model.User
-	if err := json.NewDecoder(body).Decode(&user); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &user); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -224,7 +230,8 @@ func (c *Client) CreateUserContext(ctx context.Context, username, password strin
 	defer body.Close()
 
 	var user *model.User
-	if err := json.NewDecoder(body).Decode(&user); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &user); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -247,7 +254,8 @@ func (c *Client) UpdateUserContext(ctx context.Context, userID int64, userChange
 	defer body.Close()
 
 	var u *model.User
-	if err := json.NewDecoder(body).Decode(&u); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &u); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -282,7 +290,8 @@ func (c *Client) APIKeysContext(ctx context.Context) ([]model.APIKey, error) {
 	defer body.Close()
 
 	var apiKeys []model.APIKey
-	if err := json.NewDecoder(body).Decode(&apiKeys); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &apiKeys); err != nil {
 		return nil, fmt.Errorf("miniflux: response error: %w", err)
 	}
 
@@ -307,7 +316,8 @@ func (c *Client) CreateAPIKeyContext(ctx context.Context, description string) (*
 	defer body.Close()
 
 	var apiKey *model.APIKey
-	if err := json.NewDecoder(body).Decode(&apiKey); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &apiKey); err != nil {
 		return nil, fmt.Errorf("miniflux: response error: %w", err)
 	}
 
@@ -358,7 +368,8 @@ func (c *Client) IntegrationsStatusContext(ctx context.Context) (bool, error) {
 		HasIntegrations bool `json:"has_integrations"`
 	}
 
-	if err := json.NewDecoder(body).Decode(&response); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &response); err != nil {
 		return false, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -381,7 +392,8 @@ func (c *Client) DiscoverContext(ctx context.Context, url string) (Subscriptions
 	defer body.Close()
 
 	var subscriptions Subscriptions
-	if err := json.NewDecoder(body).Decode(&subscriptions); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &subscriptions); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -404,7 +416,8 @@ func (c *Client) CategoriesContext(ctx context.Context) (model.Categories, error
 	defer body.Close()
 
 	var categories model.Categories
-	if err := json.NewDecoder(body).Decode(&categories); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &categories); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -427,7 +440,8 @@ func (c *Client) CategoriesWithCountersContext(ctx context.Context) ([]*model.Ca
 	defer body.Close()
 
 	var categories []*model.Category
-	if err := json.NewDecoder(body).Decode(&categories); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &categories); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -452,7 +466,8 @@ func (c *Client) CreateCategoryContext(ctx context.Context, title string) (*mode
 	defer body.Close()
 
 	var category *model.Category
-	if err := json.NewDecoder(body).Decode(&category); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &category); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -475,7 +490,8 @@ func (c *Client) CreateCategoryWithOptionsContext(ctx context.Context, createReq
 	defer body.Close()
 
 	var category *model.Category
-	if err := json.NewDecoder(body).Decode(&category); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &category); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 	return category, nil
@@ -499,7 +515,8 @@ func (c *Client) UpdateCategoryContext(ctx context.Context, categoryID int64, ti
 	defer body.Close()
 
 	var category *model.Category
-	if err := json.NewDecoder(body).Decode(&category); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &category); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -522,7 +539,8 @@ func (c *Client) UpdateCategoryWithOptionsContext(ctx context.Context, categoryI
 	defer body.Close()
 
 	var category *model.Category
-	if err := json.NewDecoder(body).Decode(&category); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &category); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -558,7 +576,8 @@ func (c *Client) CategoryFeedsContext(ctx context.Context, categoryID int64) (mo
 	defer body.Close()
 
 	var feeds model.Feeds
-	if err := json.NewDecoder(body).Decode(&feeds); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &feeds); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -606,7 +625,8 @@ func (c *Client) FeedsContext(ctx context.Context) (model.Feeds, error) {
 	defer body.Close()
 
 	var feeds model.Feeds
-	if err := json.NewDecoder(body).Decode(&feeds); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &feeds); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -653,7 +673,8 @@ func (c *Client) ImportContext(ctx context.Context, f io.ReadCloser,
 	defer body.Close()
 
 	var result *api.ImportFeedsResponse
-	if err := json.NewDecoder(body).Decode(&result); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &result); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 	return result, err
@@ -675,7 +696,8 @@ func (c *Client) FeedContext(ctx context.Context, feedID int64) (*model.Feed, er
 	defer body.Close()
 
 	var feed *model.Feed
-	if err := json.NewDecoder(body).Decode(&feed); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &feed); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -702,7 +724,8 @@ func (c *Client) CreateFeedContext(ctx context.Context, feedCreationRequest *mod
 	}
 
 	var r result
-	if err := json.NewDecoder(body).Decode(&r); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &r); err != nil {
 		return 0, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -725,7 +748,8 @@ func (c *Client) UpdateFeedContext(ctx context.Context, feedID int64, feedChange
 	defer body.Close()
 
 	var f *model.Feed
-	if err := json.NewDecoder(body).Decode(&f); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &f); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -741,7 +765,8 @@ func (c *Client) ImportEntries(ctx context.Context, req *model.ImportEntries,
 	defer body.Close()
 
 	res := &EntryResultSet{}
-	if err := json.NewDecoder(body).Decode(res); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, res); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 	return res, nil
@@ -827,7 +852,8 @@ func (c *Client) FeedIconContext(ctx context.Context, feedID int64) (*FeedIcon, 
 	defer body.Close()
 
 	var feedIcon *FeedIcon
-	if err := json.NewDecoder(body).Decode(&feedIcon); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &feedIcon); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -850,7 +876,8 @@ func (c *Client) FeedEntryContext(ctx context.Context, feedID, entryID int64) (*
 	defer body.Close()
 
 	var entry *model.Entry
-	if err := json.NewDecoder(body).Decode(&entry); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &entry); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -873,7 +900,8 @@ func (c *Client) CategoryEntryContext(ctx context.Context, categoryID, entryID i
 	defer body.Close()
 
 	var entry *model.Entry
-	if err := json.NewDecoder(body).Decode(&entry); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &entry); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -896,7 +924,8 @@ func (c *Client) EntryContext(ctx context.Context, entryID int64) (*model.Entry,
 	defer body.Close()
 
 	var entry *model.Entry
-	if err := json.NewDecoder(body).Decode(&entry); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &entry); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -920,7 +949,8 @@ func (c *Client) EntryIDsContext(ctx context.Context, filter *EntryIDsFilter) (*
 	defer body.Close()
 
 	var result EntryIDsResultSet
-	if err := json.NewDecoder(body).Decode(&result); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &result); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -1006,7 +1036,8 @@ func (c *Client) EntriesContext(ctx context.Context, filter *Filter) (*EntryResu
 	defer body.Close()
 
 	var result EntryResultSet
-	if err := json.NewDecoder(body).Decode(&result); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &result); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -1031,7 +1062,8 @@ func (c *Client) FeedEntriesContext(ctx context.Context, feedID int64, filter *F
 	defer body.Close()
 
 	var result EntryResultSet
-	if err := json.NewDecoder(body).Decode(&result); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &result); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -1056,7 +1088,8 @@ func (c *Client) CategoryEntriesContext(ctx context.Context, categoryID int64, f
 	defer body.Close()
 
 	var result EntryResultSet
-	if err := json.NewDecoder(body).Decode(&result); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &result); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -1115,7 +1148,8 @@ func (c *Client) UpdateEntryContext(ctx context.Context, entryID int64, entryCha
 	defer body.Close()
 
 	var entry *model.Entry
-	if err := json.NewDecoder(body).Decode(&entry); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &entry); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -1167,7 +1201,8 @@ func (c *Client) FetchEntryOriginalContentContext(ctx context.Context, entryID i
 		Content string `json:"content"`
 	}
 
-	if err := json.NewDecoder(body).Decode(&response); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &response); err != nil {
 		return "", fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -1190,7 +1225,8 @@ func (c *Client) FetchCountersContext(ctx context.Context) (*model.FeedCounters,
 	defer body.Close()
 
 	var result model.FeedCounters
-	if err := json.NewDecoder(body).Decode(&result); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &result); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 
@@ -1226,7 +1262,8 @@ func (c *Client) IconContext(ctx context.Context, iconID int64) (*FeedIcon, erro
 	defer body.Close()
 
 	var feedIcon *FeedIcon
-	if err := json.NewDecoder(body).Decode(&feedIcon); err != nil {
+	dec := jsontext.NewDecoder(body)
+	if err := json.UnmarshalDecode(dec, &feedIcon); err != nil {
 		return nil, fmt.Errorf("miniflux: response error (%w)", err)
 	}
 

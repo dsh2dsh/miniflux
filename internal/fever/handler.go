@@ -4,6 +4,7 @@
 package fever
 
 import (
+	"encoding/json/v2"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -37,27 +38,29 @@ type handler struct {
 }
 
 func (h *handler) serve(w http.ResponseWriter, r *http.Request) {
+	j := response.NewJSON(json.OmitZeroStructFields(false))
+
 	switch {
 	case request.HasQueryParam(r, "groups"):
-		response.JSON(h.handleGroups)(w, r)
+		j.HandlerFunc(h.handleGroups)(w, r)
 	case request.HasQueryParam(r, "feeds"):
-		response.JSON(h.handleFeeds)(w, r)
+		j.HandlerFunc(h.handleFeeds)(w, r)
 	case request.HasQueryParam(r, "favicons"):
-		response.JSON(h.handleFavicons)(w, r)
+		j.HandlerFunc(h.handleFavicons)(w, r)
 	case request.HasQueryParam(r, "unread_item_ids"):
-		response.JSON(h.handleUnreadItems)(w, r)
+		j.HandlerFunc(h.handleUnreadItems)(w, r)
 	case request.HasQueryParam(r, "saved_item_ids"):
-		response.JSON(h.handleSavedItems)(w, r)
+		j.HandlerFunc(h.handleSavedItems)(w, r)
 	case request.HasQueryParam(r, "items"):
-		response.JSON(h.handleItems)(w, r)
+		j.HandlerFunc(h.handleItems)(w, r)
 	case r.FormValue("mark") == "item":
-		response.JSON(h.handleWriteItems)(w, r)
+		j.HandlerFunc(h.handleWriteItems)(w, r)
 	case r.FormValue("mark") == "feed":
-		response.JSON(h.handleWriteFeeds)(w, r)
+		j.HandlerFunc(h.handleWriteFeeds)(w, r)
 	case r.FormValue("mark") == "group":
-		response.JSON(h.handleWriteGroups)(w, r)
+		j.HandlerFunc(h.handleWriteGroups)(w, r)
 	default:
-		response.MarshalJSON(w, r, newBaseResponse())
+		j.Marshal(w, r, newBaseResponse())
 	}
 }
 

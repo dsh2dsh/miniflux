@@ -4,7 +4,8 @@
 package api
 
 import (
-	json_parser "encoding/json"
+	"encoding/json/jsontext"
+	json_parser "encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -20,7 +21,8 @@ import (
 func (h *handler) createCategory(w http.ResponseWriter, r *http.Request,
 ) (*model.Category, error) {
 	var createRequest model.CategoryCreationRequest
-	if err := json_parser.NewDecoder(r.Body).Decode(&createRequest); err != nil {
+	dec := jsontext.NewDecoder(r.Body)
+	if err := json_parser.UnmarshalDecode(dec, &createRequest); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
@@ -53,7 +55,8 @@ func (h *handler) updateCategory(w http.ResponseWriter, r *http.Request,
 	}
 
 	var modifyRequest model.CategoryModificationRequest
-	if err := json_parser.NewDecoder(r.Body).Decode(&modifyRequest); err != nil {
+	dec := jsontext.NewDecoder(r.Body)
+	if err := json_parser.UnmarshalDecode(dec, &modifyRequest); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 

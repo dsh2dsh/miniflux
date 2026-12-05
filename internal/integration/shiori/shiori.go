@@ -5,7 +5,8 @@ package shiori
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -88,7 +89,8 @@ func (c *Client) authenticate(ctx context.Context) (string, error) {
 	}
 
 	var authResponse authResponse
-	if err := json.NewDecoder(response.Body()).Decode(&authResponse); err != nil {
+	dec := jsontext.NewDecoder(response.Body())
+	if err := json.UnmarshalDecode(dec, &authResponse); err != nil {
 		return "", fmt.Errorf("shiori: unable to decode response: %w", err)
 	}
 	return authResponse.Message.Token, nil

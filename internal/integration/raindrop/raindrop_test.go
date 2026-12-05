@@ -4,7 +4,8 @@
 package raindrop
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"slices"
 	"testing"
 )
@@ -39,7 +40,7 @@ func TestPayloadOmitsEmptyTags(t *testing.T) {
 		t.Fatalf("unable to marshal payload: %v", err)
 	}
 
-	var fields map[string]json.RawMessage
+	var fields map[string]jsontext.Value
 	if err := json.Unmarshal(payload, &fields); err != nil {
 		t.Fatalf("unable to unmarshal payload: %v", err)
 	}

@@ -6,7 +6,8 @@ package wallabag
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -134,7 +135,8 @@ func (c *Client) getAccessToken(ctx context.Context) (string, error) {
 	}
 
 	var responseBody tokenResponse
-	if err := json.NewDecoder(response.Body()).Decode(&responseBody); err != nil {
+	dec := jsontext.NewDecoder(response.Body())
+	if err := json.UnmarshalDecode(dec, &responseBody); err != nil {
 		return "", fmt.Errorf("wallabag: unable to decode token response: %w", err)
 	}
 	return responseBody.AccessToken, nil

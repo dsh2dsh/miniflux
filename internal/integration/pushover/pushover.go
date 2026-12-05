@@ -6,7 +6,8 @@ package pushover
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -125,7 +126,8 @@ func (c *Client) makeRequest(ctx context.Context, payload *message) error {
 		errorMessage := resp.Status()
 
 		var errResp errorResponse
-		if err := json.NewDecoder(resp.Body()).Decode(&errResp); err == nil {
+		dec := jsontext.NewDecoder(resp.Body())
+		if err := json.UnmarshalDecode(dec, &errResp); err == nil {
 			if len(errResp.Errors) > 0 {
 				errorMessage = strings.Join(errResp.Errors, ",")
 			}

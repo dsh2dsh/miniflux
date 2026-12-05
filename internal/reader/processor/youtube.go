@@ -5,7 +5,8 @@ package processor
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -121,7 +122,8 @@ func fetchYouTubeWatchTimeFromApiInBulk(ctx context.Context, apiURL string,
 			} `json:"contentDetails"`
 		} `json:"items"`
 	}{}
-	err = json.NewDecoder(responseHandler.Body()).Decode(&videos)
+	dec := jsontext.NewDecoder(responseHandler.Body())
+	err = json.UnmarshalDecode(dec, &videos)
 	if err != nil {
 		return nil, fmt.Errorf("youtube: unable to decode JSON: %w", err)
 	}

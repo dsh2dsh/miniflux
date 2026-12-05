@@ -88,7 +88,7 @@ func (c *Client) SendSlackMsg(ctx context.Context, feed *model.Feed,
 type slackFields struct {
 	Title string `json:"title"`
 	Value string `json:"value"`
-	Short bool   `json:"short,omitempty"`
+	Short bool   `json:"short,omitzero"`
 }
 
 type slackAttachments struct {

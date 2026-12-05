@@ -4,7 +4,8 @@
 package api
 
 import (
-	json_parser "encoding/json"
+	"encoding/json/jsontext"
+	json_parser "encoding/json/v2"
 	"errors"
 	"net/http"
 	"strconv"
@@ -27,7 +28,8 @@ func (h *handler) createUser(w http.ResponseWriter, r *http.Request,
 	}
 
 	var createRequest model.UserCreationRequest
-	if err := json_parser.NewDecoder(r.Body).Decode(&createRequest); err != nil {
+	dec := jsontext.NewDecoder(r.Body)
+	if err := json_parser.UnmarshalDecode(dec, &createRequest); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
@@ -49,7 +51,8 @@ func (h *handler) updateUser(w http.ResponseWriter, r *http.Request,
 ) (*model.User, error) {
 	id := request.RouteInt64Param(r, "userID")
 	var m model.UserModificationRequest
-	if err := json_parser.NewDecoder(r.Body).Decode(&m); err != nil {
+	dec := jsontext.NewDecoder(r.Body)
+	if err := json_parser.UnmarshalDecode(dec, &m); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 

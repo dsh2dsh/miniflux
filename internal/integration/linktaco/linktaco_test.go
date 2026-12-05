@@ -4,7 +4,8 @@
 package linktaco
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -71,7 +72,7 @@ func TestCreateBookmark(t *testing.T) {
 
 				// Return success response
 				w.WriteHeader(http.StatusOK)
-				json.NewEncoder(w).Encode(map[string]any{
+				json.MarshalEncode(jsontext.NewEncoder(w), map[string]any{
 					"data": map[string]any{
 						"addLink": map[string]any{
 							"id":    "123",
@@ -120,7 +121,7 @@ func TestCreateBookmark(t *testing.T) {
 			entryContent: "Content",
 			serverResponse: func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusOK)
-				json.NewEncoder(w).Encode(map[string]any{
+				json.MarshalEncode(jsontext.NewEncoder(w), map[string]any{
 					"errors": []any{
 						map[string]any{
 							"message": "Invalid input",
@@ -154,7 +155,7 @@ func TestCreateBookmark(t *testing.T) {
 			entryContent: "Content",
 			serverResponse: func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusOK)
-				json.NewEncoder(w).Encode(map[string]any{
+				json.MarshalEncode(jsontext.NewEncoder(w), map[string]any{
 					"errors": []any{
 						map[string]any{
 							"message": "PRIVATE visibility requires a paid LinkTaco account",
@@ -187,7 +188,7 @@ func TestCreateBookmark(t *testing.T) {
 				}
 
 				w.WriteHeader(http.StatusOK)
-				json.NewEncoder(w).Encode(map[string]any{
+				json.MarshalEncode(jsontext.NewEncoder(w), map[string]any{
 					"data": map[string]any{
 						"addLink": map[string]any{"id": "123"},
 					},
@@ -219,7 +220,7 @@ func TestCreateBookmark(t *testing.T) {
 				}
 
 				w.WriteHeader(http.StatusOK)
-				json.NewEncoder(w).Encode(map[string]any{
+				json.MarshalEncode(jsontext.NewEncoder(w), map[string]any{
 					"data": map[string]any{
 						"addLink": map[string]any{"id": "123"},
 					},
@@ -379,7 +380,7 @@ func TestGraphQLMutation(t *testing.T) {
 
 		// Return success
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]any{
+		json.MarshalEncode(jsontext.NewEncoder(w), map[string]any{
 			"data": map[string]any{
 				"addLink": map[string]any{
 					"id": "123",
@@ -408,7 +409,7 @@ func BenchmarkCreateBookmark(b *testing.B) {
 	// Create a mock server that always returns success
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]any{
+		json.MarshalEncode(jsontext.NewEncoder(w), map[string]any{
 			"data": map[string]any{
 				"addLink": map[string]any{
 					"id": "123",

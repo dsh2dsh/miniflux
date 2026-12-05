@@ -64,7 +64,7 @@ type Feed struct {
 	Runtime                     FeedRuntime `json:"runtime,omitzero" db:"runtime"`
 
 	// Non-persisted attributes
-	Category *Category `json:"category,omitempty"`
+	Category *Category `json:"category,omitzero"`
 	Icon     *FeedIcon `json:"icon"`
 	Entries  Entries   `json:"entries,omitempty"`
 
@@ -88,9 +88,9 @@ type Feed struct {
 
 type FeedExtra struct {
 	BlockAuthors        []string `json:"blockAuthors,omitempty"`
-	BlockMarkRead       bool     `json:"blockMarkRead,omitempty"`
+	BlockMarkRead       bool     `json:"blockMarkRead,omitzero"`
 	CommentsURLTemplate string   `json:"comments_url_template,omitempty"`
-	IgnoreEntryUpdates  bool     `json:"ignore_entry_updates,omitempty"`
+	IgnoreEntryUpdates  bool     `json:"ignore_entry_updates,omitzero"`
 	ScraperProxyId      string   `json:"scraperProxyId,omitempty"`
 
 	BlockFilterEntryRules string `json:"block_filter_entry_rules,omitempty"`
@@ -98,8 +98,8 @@ type FeedExtra struct {
 }
 
 type FeedRuntime struct {
-	Size uint64 `json:"size,omitempty"`
-	Hash uint64 `json:"hash,omitempty"`
+	Size uint64 `json:"size,omitzero"`
+	Hash uint64 `json:"hash,omitzero"`
 
 	Language  string     `json:"language,omitempty"`
 	BadStatus *BadStatus `json:"badStatus,omitzero"`
@@ -377,7 +377,7 @@ type FeedCreationRequest struct {
 	Username                    string   `json:"username"`
 	Password                    string   `json:"password"`
 	Crawler                     bool     `json:"crawler"`
-	IgnoreEntryUpdates          bool     `json:"ignore_entry_updates,omitempty"`
+	IgnoreEntryUpdates          bool     `json:"ignore_entry_updates,omitzero"`
 	Disabled                    bool     `json:"disabled"`
 	NoMediaPlayer               bool     `json:"no_media_player"`
 	IgnoreHTTPCache             bool     `json:"ignore_http_cache"`
@@ -389,7 +389,7 @@ type FeedCreationRequest struct {
 	RewriteRules                string   `json:"rewrite_rules"`
 	BlockAuthors                []string `json:"blockAuthors,omitempty"`
 	BlockFilterEntryRules       string   `json:"block_filter_entry_rules"`
-	BlockMarkRead               bool     `json:"blockMarkRead,omitempty"`
+	BlockMarkRead               bool     `json:"blockMarkRead,omitzero"`
 	KeepFilterEntryRules        string   `json:"keep_filter_entry_rules"`
 	UrlRewriteRules             string   `json:"urlrewrite_rules"`
 	ProxyURL                    string   `json:"proxy_url"`
@@ -412,11 +412,11 @@ type FeedModificationRequest struct {
 	ScraperRules                *string   `json:"scraper_rules"`
 	RewriteRules                *string   `json:"rewrite_rules"`
 	UrlRewriteRules             *string   `json:"urlrewrite_rules"`
-	BlockAuthors                *[]string `json:"blockAuthors,omitempty"`
+	BlockAuthors                *[]string `json:"blockAuthors,omitzero"`
 	BlockFilterEntryRules       *string   `json:"block_filter_entry_rules"`
 	KeepFilterEntryRules        *string   `json:"keep_filter_entry_rules"`
 	Crawler                     *bool     `json:"crawler"`
-	IgnoreEntryUpdates          *bool     `json:"ignore_entry_updates,omitempty"`
+	IgnoreEntryUpdates          *bool     `json:"ignore_entry_updates,omitzero"`
 	UserAgent                   *string   `json:"user_agent"`
 	Cookie                      *string   `json:"cookie"`
 	Username                    *string   `json:"username"`
@@ -430,8 +430,8 @@ type FeedModificationRequest struct {
 	HideGlobally                *bool     `json:"hide_globally"`
 	DisableHTTP2                *bool     `json:"disable_http2"`
 	ProxyURL                    *string   `json:"proxy_url"`
-	CommentsURLTemplate         *string   `json:"comments_url_template,omitempty"`
-	ScraperProxyId              *string   `json:"scraperProxyId,omitempty"`
+	CommentsURLTemplate         *string   `json:"comments_url_template,omitzero"`
+	ScraperProxyId              *string   `json:"scraperProxyId,omitzero"`
 }
 
 // Patch updates a feed with modified values.

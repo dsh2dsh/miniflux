@@ -4,7 +4,8 @@
 package api
 
 import (
-	json_parser "encoding/json"
+	"encoding/json/jsontext"
+	json_parser "encoding/json/v2"
 	"net/http"
 
 	"miniflux.app/v2/internal/http/request"
@@ -16,7 +17,8 @@ import (
 func (h *handler) createAPIKey(w http.ResponseWriter, r *http.Request,
 ) (*model.APIKey, error) {
 	var createRequest model.APIKeyCreationRequest
-	err := json_parser.NewDecoder(r.Body).Decode(&createRequest)
+	dec := jsontext.NewDecoder(r.Body)
+	err := json_parser.UnmarshalDecode(dec, &createRequest)
 	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}

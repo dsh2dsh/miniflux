@@ -5,7 +5,8 @@ package processor
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -63,8 +64,8 @@ func fetchBilibiliWatchTime(ctx context.Context, websiteURL string,
 	}
 
 	var result map[string]any
-	doc := json.NewDecoder(responseHandler.Body())
-	if docErr := doc.Decode(&result); docErr != nil {
+	doc := jsontext.NewDecoder(responseHandler.Body())
+	if docErr := json.UnmarshalDecode(doc, &result); docErr != nil {
 		return 0, fmt.Errorf("failed to decode API response: %w", docErr)
 	}
 

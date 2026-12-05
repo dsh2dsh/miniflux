@@ -51,9 +51,9 @@ type User struct {
 }
 
 type UserExtra struct {
-	AlwaysOpenExternalLinks bool        `json:"always_open_external_links,omitempty"`
+	AlwaysOpenExternalLinks bool        `json:"always_open_external_links,omitzero"`
 	Integration             Integration `json:"integration,omitzero"`
-	OpenExternalLinkSameTab bool        `json:"open_external_link_same_tab,omitempty"`
+	OpenExternalLinkSameTab bool        `json:"open_external_link_same_tab,omitzero"`
 }
 
 // UserCreationRequest represents the request to create a user.
@@ -93,10 +93,10 @@ type UserModificationRequest struct {
 	MediaPlaybackRate               *float64 `json:"media_playback_rate"`
 	BlockFilterEntryRules           *string  `json:"block_filter_entry_rules"`
 	KeepFilterEntryRules            *string  `json:"keep_filter_entry_rules"`
-	AlwaysOpenExternalLinks         *bool    `json:"always_open_external_links,omitempty"`
-	OpenExternalLinkSameTab         *bool    `json:"open_external_link_same_tab,omitempty"`
-	GoogleReaderPassword            *string  `json:"googlereader_password,omitempty"`
-	FeverToken                      *string  `json:"fever_token,omitempty"`
+	AlwaysOpenExternalLinks         *bool    `json:"always_open_external_links,omitzero"`
+	OpenExternalLinkSameTab         *bool    `json:"open_external_link_same_tab,omitzero"`
+	GoogleReaderPassword            *string  `json:"googlereader_password,omitzero"`
+	FeverToken                      *string  `json:"fever_token,omitzero"`
 }
 
 func (self *UserModificationRequest) Empty() bool {

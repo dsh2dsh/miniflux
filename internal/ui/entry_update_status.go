@@ -5,7 +5,8 @@ package ui
 
 import (
 	"context"
-	json_parser "encoding/json"
+	"encoding/json/jsontext"
+	json_parser "encoding/json/v2"
 	"fmt"
 	"net/http"
 
@@ -60,7 +61,8 @@ func handleEntriesStatus(_ http.ResponseWriter, r *http.Request,
 func decodeEntriesStatusUpdate(r *http.Request,
 ) (*model.EntriesStatusUpdateRequest, error) {
 	updateRequest := new(model.EntriesStatusUpdateRequest)
-	err := json_parser.NewDecoder(r.Body).Decode(updateRequest)
+	dec := jsontext.NewDecoder(r.Body)
+	err := json_parser.UnmarshalDecode(dec, updateRequest)
 	if err != nil {
 		return nil, fmt.Errorf(
 			"ui: unmarshal entries status update request: %w", err)

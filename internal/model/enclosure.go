@@ -14,17 +14,17 @@ import (
 type Enclosure struct {
 	URL              string `json:"url,omitempty"`
 	MimeType         string `json:"mime_type,omitempty"`
-	Size             int64  `json:"size,omitempty"`
-	MediaProgression int64  `json:"media_progression,omitempty"`
-	Height           int    `json:"height,omitempty"`
-	Width            int    `json:"width,omitempty"`
+	Size             int64  `json:"size,omitzero"`
+	MediaProgression int64  `json:"media_progression,omitzero"`
+	Height           int    `json:"height,omitzero"`
+	Width            int    `json:"width,omitzero"`
 
 	originalURL string
 	parsedURL   *url.URL
 }
 
 type EnclosureUpdateRequest struct {
-	MediaProgression int64 `json:"media_progression,omitempty"`
+	MediaProgression int64 `json:"media_progression,omitzero"`
 }
 
 func (self *Enclosure) WithURL(u *url.URL) *Enclosure {

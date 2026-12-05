@@ -1,13 +1,14 @@
 package model
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 )
 
 type anyObject struct {
 	value any
-	raw   json.RawMessage
+	raw   jsontext.Value
 }
 
 var (

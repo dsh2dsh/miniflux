@@ -45,7 +45,7 @@ type Entry struct {
 	Author      string     `json:"author" db:"author"`
 	Starred     bool       `json:"starred" db:"starred"`
 	ReadingTime int        `json:"reading_time" db:"reading_time"`
-	Feed        *Feed      `json:"feed,omitempty" db:"feed"`
+	Feed        *Feed      `json:"feed,omitzero" db:"feed"`
 	Tags        []string   `json:"tags" db:"tags"`
 	Extra       EntryExtra `json:"extra,omitzero" db:"extra"`
 
@@ -59,7 +59,7 @@ type EntryExtra struct {
 	Language   string        `json:"language,omitempty"`
 	AutoTitle  string        `json:"autoTitle,omitempty"`
 	Enclosures EnclosureList `json:"enclosures,omitempty"`
-	SiteData   *anyObject    `json:"siteData,omitempty"`
+	SiteData   *anyObject    `json:"siteData,omitzero"`
 }
 
 func (self *Entry) WithURL(u *url.URL) *Entry {

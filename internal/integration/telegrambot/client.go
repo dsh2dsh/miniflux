@@ -6,7 +6,8 @@ package telegrambot
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -55,7 +56,8 @@ func (c *Client) GetMe(ctx context.Context) (*User, error) {
 	defer response.Close()
 
 	var userResponse UserResponse
-	if err := json.NewDecoder(response.Body()).Decode(&userResponse); err != nil {
+	dec := jsontext.NewDecoder(response.Body())
+	if err := json.UnmarshalDecode(dec, &userResponse); err != nil {
 		return nil, fmt.Errorf("telegram: unable to decode user response: %w", err)
 	}
 
@@ -93,7 +95,8 @@ func (c *Client) SendMessage(ctx context.Context, message *MessageRequest) (*Mes
 	defer response.Close()
 
 	var messageResponse MessageResponse
-	if err := json.NewDecoder(response.Body()).Decode(&messageResponse); err != nil {
+	dec := jsontext.NewDecoder(response.Body())
+	if err := json.UnmarshalDecode(dec, &messageResponse); err != nil {
 		return nil, fmt.Errorf("telegram: unable to decode discovery response: %w", err)
 	}
 
@@ -155,12 +158,12 @@ type UserResponse struct {
 
 type MessageRequest struct {
 	ChatID                string          `json:"chat_id"`
-	MessageThreadID       int64           `json:"message_thread_id,omitempty"`
+	MessageThreadID       int64           `json:"message_thread_id,omitzero"`
 	Text                  string          `json:"text"`
 	ParseMode             string          `json:"parse_mode,omitempty"`
 	DisableWebPagePreview bool            `json:"disable_web_page_preview"`
 	DisableNotification   bool            `json:"disable_notification"`
-	ReplyMarkup           *InlineKeyboard `json:"reply_markup,omitempty"`
+	ReplyMarkup           *InlineKeyboard `json:"reply_markup,omitzero"`
 }
 
 type MessageResponse struct {

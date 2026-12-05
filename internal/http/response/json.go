@@ -1,14 +1,24 @@
 package response
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"net/http"
 )
 
 const applicationJSON = "application/json"
 
-// JSON creates a new JSON response with a 200 status code.
-func JSON[T any](handler func(http.ResponseWriter, *http.Request) (T, error),
+var defaultMarshalOptions = [...]json.Options{json.OmitZeroStructFields(true)}
+
+type ResponseJSON struct {
+	opts []json.Options
+}
+
+func NewJSON(opts ...json.Options) ResponseJSON {
+	return ResponseJSON{opts: opts}
+}
+
+func (self ResponseJSON) HandlerFunc[T any](
+	handler func(http.ResponseWriter, *http.Request) (T, error),
 	opts ...Option,
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -17,14 +27,19 @@ func JSON[T any](handler func(http.ResponseWriter, *http.Request) (T, error),
 			ServerErrorJSON(w, r, err)
 			return
 		}
-		MarshalJSON(w, r, v, opts...)
+		self.Marshal(w, r, v, opts...)
 	}
 }
 
-func MarshalJSON(w http.ResponseWriter, r *http.Request, v any,
+func (self ResponseJSON) Marshal(w http.ResponseWriter, r *http.Request, v any,
 	opts ...Option,
 ) {
-	b, err := json.Marshal(v)
+	marshalOptions := self.opts
+	if marshalOptions == nil {
+		marshalOptions = defaultMarshalOptions[:]
+	}
+
+	b, err := json.Marshal(v, marshalOptions...)
 	if err != nil {
 		ServerErrorJSON(w, r, err)
 		return
@@ -34,6 +49,19 @@ func MarshalJSON(w http.ResponseWriter, r *http.Request, v any,
 		WithHeader(contentType, applicationJSON).
 		WithBodyAsBytes(b).
 		Write()
+}
+
+// JSON creates a new JSON response with a 200 status code.
+func JSON[T any](handler func(http.ResponseWriter, *http.Request) (T, error),
+	opts ...Option,
+) http.HandlerFunc {
+	return NewJSON().HandlerFunc(handler, opts...)
+}
+
+func MarshalJSON(w http.ResponseWriter, r *http.Request, v any,
+	opts ...Option,
+) {
+	NewJSON().Marshal(w, r, v, opts...)
 }
 
 // CreatedJSON sends a created response to the client as JSON.

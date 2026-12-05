@@ -5,7 +5,8 @@ package rssbridge
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -65,7 +66,8 @@ func DetectBridges(ctx context.Context, rssBridgeURL, rssBridgeToken,
 	}
 
 	var bridgeResponse []*Bridge
-	if err := json.NewDecoder(response.Body()).Decode(&bridgeResponse); err != nil {
+	dec := jsontext.NewDecoder(response.Body())
+	if err := json.UnmarshalDecode(dec, &bridgeResponse); err != nil {
 		return nil, fmt.Errorf("rssbridge: unable to decode bridge response: %w", err)
 	}
 

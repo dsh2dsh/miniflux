@@ -6,7 +6,8 @@ package client
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -120,9 +121,9 @@ func (r *request) execute(
 		defer response.Body.Close()
 
 		var resp errorResponse
-		decoder := json.NewDecoder(response.Body)
+		decoder := jsontext.NewDecoder(response.Body)
 		// If we failed to decode, just return a generic ErrServerError
-		if err := decoder.Decode(&resp); err != nil {
+		if err := json.UnmarshalDecode(decoder, &resp); err != nil {
 			return nil, ErrServerError
 		}
 		return nil, errors.New("miniflux: internal server error: " + resp.ErrorMessage)
@@ -136,8 +137,8 @@ func (r *request) execute(
 		defer response.Body.Close()
 
 		var resp errorResponse
-		decoder := json.NewDecoder(response.Body)
-		if err := decoder.Decode(&resp); err != nil {
+		decoder := jsontext.NewDecoder(response.Body)
+		if err := json.UnmarshalDecode(decoder, &resp); err != nil {
 			return nil, fmt.Errorf("%w (%w)", ErrBadRequest, err)
 		}
 

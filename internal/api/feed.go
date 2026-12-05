@@ -4,7 +4,8 @@
 package api
 
 import (
-	json_parser "encoding/json"
+	"encoding/json/jsontext"
+	json_parser "encoding/json/v2"
 	"log/slog"
 	"net/http"
 	"time"
@@ -26,7 +27,8 @@ func (h *handler) createFeed(w http.ResponseWriter, r *http.Request,
 	userID := request.UserID(r)
 
 	var createRequest model.FeedCreationRequest
-	if err := json_parser.NewDecoder(r.Body).Decode(&createRequest); err != nil {
+	dec := jsontext.NewDecoder(r.Body)
+	if err := json_parser.UnmarshalDecode(dec, &createRequest); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
@@ -101,7 +103,8 @@ func (h *handler) refreshAllFeeds(w http.ResponseWriter, r *http.Request,
 func (h *handler) updateFeed(w http.ResponseWriter, r *http.Request,
 ) (*model.Feed, error) {
 	var modifyRequest model.FeedModificationRequest
-	if err := json_parser.NewDecoder(r.Body).Decode(&modifyRequest); err != nil {
+	dec := jsontext.NewDecoder(r.Body)
+	if err := json_parser.UnmarshalDecode(dec, &modifyRequest); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 

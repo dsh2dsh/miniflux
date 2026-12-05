@@ -5,7 +5,8 @@ package client
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"io"
 	"net/http"
@@ -44,7 +45,7 @@ func jsonResponseFrom(
 	headers http.Header,
 	body any,
 ) *http.Response {
-	data, err := json.Marshal(body)
+	data, err := json.Marshal(body, json.OmitZeroStructFields(true))
 	if err != nil {
 		t.Fatalf("Unable to marshal body: %v", err)
 	}
@@ -57,7 +58,11 @@ func jsonResponseFrom(
 }
 
 func asJSON(data any) string {
-	json, err := json.MarshalIndent(data, "", "  ")
+	json, err := json.Marshal(data,
+		json.OmitZeroStructFields(true),
+		jsontext.SpaceAfterColon(true),
+		jsontext.SpaceAfterComma(true),
+		jsontext.WithIndent("  "))
 	if err != nil {
 		panic(err)
 	}
@@ -91,7 +96,8 @@ func expectFromJSON[T any](
 	expected *T,
 ) {
 	var got T
-	if err := json.NewDecoder(r).Decode(&got); err != nil {
+	dec := jsontext.NewDecoder(r)
+	if err := json.UnmarshalDecode(dec, &got); err != nil {
 		t.Fatalf("Expected no error, got %v", err)
 	}
 
@@ -1161,12 +1167,9 @@ func TestUpdateEntry(t *testing.T) {
 	res, err := client.UpdateEntryContext(t.Context(), 1, &model.EntryUpdateRequest{
 		Title: &expected.Title,
 	})
-	if err != nil {
-		t.Fatalf("Expected no error, got %v", err)
-	}
-	if !reflect.DeepEqual(res, expected) {
-		t.Fatalf("Expected %s, got %s", asJSON(expected), asJSON(res))
-	}
+	require.NoError(t, err)
+	require.NotNil(t, res)
+	assert.Equal(t, expected, res)
 }
 
 func TestToggleStarred(t *testing.T) {

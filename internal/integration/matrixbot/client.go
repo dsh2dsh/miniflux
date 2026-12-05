@@ -6,7 +6,8 @@ package matrixbot
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -50,7 +51,8 @@ func (c *Client) DiscoverEndpoints(ctx context.Context,
 	}
 
 	var discoveryEndpointResponse DiscoveryEndpointResponse
-	if err := json.NewDecoder(response.Body()).Decode(&discoveryEndpointResponse); err != nil {
+	dec := jsontext.NewDecoder(response.Body())
+	if err := json.UnmarshalDecode(dec, &discoveryEndpointResponse); err != nil {
 		return nil, fmt.Errorf("matrix: unable to decode discovery response: %w", err)
 	}
 	return &discoveryEndpointResponse, nil
@@ -101,7 +103,8 @@ func (c *Client) Login(ctx context.Context, homeServerURL, matrixUsername,
 	}
 
 	var loginResponse LoginResponse
-	if err := json.NewDecoder(response.Body()).Decode(&loginResponse); err != nil {
+	dec := jsontext.NewDecoder(response.Body())
+	if err := json.UnmarshalDecode(dec, &loginResponse); err != nil {
 		return nil, fmt.Errorf("matrix: unable to decode login response: %w", err)
 	}
 	return &loginResponse, nil
@@ -152,7 +155,8 @@ func (c *Client) SendFormattedTextMessage(ctx context.Context, homeServerURL,
 	}
 
 	var eventResponse RoomEventResponse
-	if err := json.NewDecoder(response.Body()).Decode(&eventResponse); err != nil {
+	dec := jsontext.NewDecoder(response.Body())
+	if err := json.UnmarshalDecode(dec, &eventResponse); err != nil {
 		return nil, fmt.Errorf("matrix: unable to decode event response: %w", err)
 	}
 	return &eventResponse, nil

@@ -2,7 +2,7 @@ package response
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"html"
@@ -82,7 +82,7 @@ func (self *Error) MarshalJSON() ([]byte, error) {
 		ErrorMessage: self.Error(),
 	}
 
-	b, err := json.Marshal(&e)
+	b, err := json.Marshal(&e, defaultMarshalOptions[:]...)
 	if err != nil {
 		return nil, fmt.Errorf("http/response: marshal error: %w", err)
 	}

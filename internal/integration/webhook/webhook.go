@@ -5,7 +5,7 @@ package webhook
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -146,7 +146,7 @@ type WebhookFeed struct {
 	ID         int64            `json:"id"`
 	UserID     int64            `json:"user_id"`
 	CategoryID int64            `json:"category_id"`
-	Category   *WebhookCategory `json:"category,omitempty"`
+	Category   *WebhookCategory `json:"category,omitzero"`
 	FeedURL    string           `json:"feed_url"`
 	SiteURL    string           `json:"site_url"`
 	Title      string           `json:"title"`
@@ -176,7 +176,7 @@ type WebhookEntry struct {
 	ReadingTime int                 `json:"reading_time"`
 	Enclosures  model.EnclosureList `json:"enclosures"`
 	Tags        []string            `json:"tags"`
-	Feed        *WebhookFeed        `json:"feed,omitempty"`
+	Feed        *WebhookFeed        `json:"feed,omitzero"`
 }
 
 type WebhookNewEntriesEvent struct {

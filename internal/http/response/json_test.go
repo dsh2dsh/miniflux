@@ -1,6 +1,7 @@
 package response
 
 import (
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -196,8 +197,15 @@ func TestJSON_invalid(t *testing.T) {
 	//nolint:testifylint // not a JSON
 	assert.Equal(t, applicationJSON, resp.Header.Get(contentType),
 		"Unexpected content type")
-	assert.JSONEq(t, `{"error_message":"json: unsupported type: chan int"}`,
-		w.Body.String(), "Unexpected body")
+
+	type errorMessage struct {
+		ErrorMessage string `json:"error_message"`
+	}
+	expected := errorMessage{"json: cannot marshal from Go chan int"}
+
+	var got errorMessage
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
+	assert.Equal(t, expected, got, "Unexpected body")
 }
 
 func TestNoContentJSON_ok(t *testing.T) {

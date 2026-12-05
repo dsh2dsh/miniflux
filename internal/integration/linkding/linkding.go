@@ -67,5 +67,5 @@ type linkdingBookmark struct {
 	URL      string   `json:"url,omitempty"`
 	Title    string   `json:"title,omitempty"`
 	TagNames []string `json:"tag_names,omitempty"`
-	Unread   bool     `json:"unread,omitempty"`
+	Unread   bool     `json:"unread,omitzero"`
 }

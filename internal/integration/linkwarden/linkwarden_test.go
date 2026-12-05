@@ -4,7 +4,8 @@
 package linkwarden
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -78,7 +79,8 @@ func TestCreateBookmark(t *testing.T) {
 
 				// Return success response
 				w.WriteHeader(http.StatusOK)
-				json.NewEncoder(w).Encode(map[string]any{
+				enc := jsontext.NewEncoder(w)
+				json.MarshalEncode(enc, map[string]any{
 					"id":   "123",
 					"url":  "https://example.com",
 					"name": "Test Article",
@@ -137,7 +139,8 @@ func TestCreateBookmark(t *testing.T) {
 
 				// Return success response
 				w.WriteHeader(http.StatusOK)
-				json.NewEncoder(w).Encode(map[string]any{
+				enc := jsontext.NewEncoder(w)
+				json.MarshalEncode(enc, map[string]any{
 					"id":   "124",
 					"url":  "https://example.com/article",
 					"name": "Test Article With Collection",
