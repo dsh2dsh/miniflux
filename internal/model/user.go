@@ -267,11 +267,9 @@ func (u *User) TargetBlank() template.HTMLAttr {
 
 func (u *User) HasSaveEntry() bool {
 	i := u.Integration()
-	return i.AppriseEnabled ||
-		i.ArchiveorgEnabled ||
+	return i.ArchiveorgEnabled ||
 		i.BetulaEnabled ||
 		i.CuboxEnabled ||
-		i.DiscordEnabled ||
 		i.EspialEnabled ||
 		i.InstapaperEnabled ||
 		i.KarakeepEnabled ||
@@ -287,7 +285,6 @@ func (u *User) HasSaveEntry() bool {
 		i.ReadwiseEnabled ||
 		i.ShaarliEnabled ||
 		i.ShioriEnabled ||
-		i.SlackEnabled ||
 		i.WallabagEnabled ||
 		i.WebhookEnabled
 }
