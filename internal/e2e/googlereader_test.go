@@ -37,9 +37,7 @@ func (self *TestSuite) googleReaderUser(t *testing.T, u *model.User,
 	m := model.UserModificationRequest{
 		GoogleReaderPassword: &self.cfg.GoogleReaderPassword,
 	}
-	user, err := client.UpdateUser(u.ID, &m)
-	require.NoError(t, err)
-	require.NotNil(t, user)
+	user := R(t).NoError2(client.UpdateUser(u.ID, &m))
 
 	var login googlereader.LoginResponse
 	greader := googleReader{BaseURL: self.cfg.BaseURL}
@@ -213,8 +211,7 @@ func (self *TestSuite) TestGoogle_quickAdd_feed(t *testing.T) {
 			"quickadd": {self.cfg.FeedURL},
 		}, &result)
 
-	feeds, err := self.client.Feeds()
-	require.NoError(t, err)
+	feeds := R(t).NoError2(self.client.Feeds())
 	require.Len(t, feeds, 1, "Expected 1 feed")
 
 	expected := googlereader.QuickAddResponse{
@@ -235,8 +232,7 @@ func (self *TestSuite) TestGoogle_quickAdd_site(t *testing.T) {
 			"quickadd": {self.cfg.WebsiteURL},
 		}, &result)
 
-	feeds, err := self.client.Feeds()
-	require.NoError(t, err)
+	feeds := R(t).NoError2(self.client.Feeds())
 	require.Len(t, feeds, 1, "Expected 1 feed")
 
 	expected := googlereader.QuickAddResponse{
@@ -270,8 +266,7 @@ func (self *TestSuite) TestGoogle_quickAdd_notFound(t *testing.T) {
 		}, &result)
 	require.Empty(t, result, "Expected no result")
 
-	feeds, err := self.client.Feeds()
-	require.NoError(t, err)
+	feeds := R(t).NoError2(self.client.Feeds())
 	assert.Empty(t, feeds, "Expected no feed")
 }
 
@@ -296,11 +291,10 @@ func (self *TestSuite) TestGoogle_quickAdd_existing(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, status,
 		"%q: unexpected status, got %s", status, string(body))
 
-	feeds, err := self.client.Feeds()
-	self.Require().NoError(err)
-	self.Len(feeds, 1, "Invalid number of feeds")
-	self.Equal(feedID, feeds[0].ID, "Invalid feedID")
-	self.Equal(self.cfg.FeedURL, feeds[0].FeedURL, "Invalid feed URL")
+	feeds := R(t).NoError2(self.client.Feeds())
+	assert.Len(t, feeds, 1, "Invalid number of feeds")
+	assert.Equal(t, feedID, feeds[0].ID, "Invalid feedID")
+	assert.Equal(t, self.cfg.FeedURL, feeds[0].FeedURL, "Invalid feed URL")
 }
 
 func (self *TestSuite) TestGoogle_subscriptionEdit_subscribe(t *testing.T) {
@@ -332,8 +326,7 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_subscribe(t *testing.T) {
 			maps.Copy(form, scenario.form)
 			logged.PostOK(t, "/reader/api/0/subscription/edit", form)
 
-			feeds, err := self.client.Feeds()
-			require.NoError(t, err)
+			feeds := R(t).NoError2(self.client.Feeds())
 			require.Len(t, feeds, 1, "Expected 1 feed")
 			assert.Equal(t, self.cfg.FeedURL, feeds[0].FeedURL, "unexpected feed URL")
 			assert.Equal(t, scenario.title, feeds[0].Title, "unexpected feed title")
@@ -388,9 +381,7 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_edit(t *testing.T) {
 			maps.Copy(form, scenario.form)
 			logged.PostOK(t, "/reader/api/0/subscription/edit", form)
 
-			feed, err := self.client.Feed(feedID)
-			require.NoError(t, err)
-			require.NotNil(t, feed)
+			feed := R(t).NoError2(self.client.Feed(feedID))
 
 			assert.Equal(t, scenario.title, feed.Title,
 				"unexpected feed title")
@@ -415,8 +406,7 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_unsubscribe(t *testing.T) {
 		"s":  {googlereader.FeedStreamID(feedID)},
 	})
 
-	feeds, err := self.client.Feeds()
-	require.NoError(t, err)
+	feeds := R(t).NoError2(self.client.Feeds())
 	require.Len(t, feeds, 1, "Expected 1 feed to remain")
 	assert.Equal(t, keptFeedID, feeds[0].ID, "unexpected feed ID")
 }
@@ -571,17 +561,14 @@ func (self *TestSuite) TestGoogle_subscriptionEdit_invalid(t *testing.T) {
 		})
 	}
 
-	feed, err := self.client.Feed(feedID)
-	require.NoError(t, err, "Expected the feed to remain")
-	require.NotNil(t, feed)
+	feed := R(t).NoError2(self.client.Feed(feedID))
 
 	assert.Equal(t, self.cfg.FeedTitle, feed.Title,
 		"Expected the feed title to be unchanged")
 	assert.Equal(t, "All", feed.Category.Title,
 		"Expected the category title to be unchanged")
 
-	categories, err := self.client.Categories()
-	require.NoError(t, err)
+	categories := R(t).NoError2(self.client.Categories())
 	assert.Len(t, categories, 1, "Expected no new category")
 }
 
@@ -625,8 +612,7 @@ func (self *TestSuite) TestGoogle_renameTag_ok(t *testing.T) {
 				"dest": {googlereader.LabelStreamID("World")},
 			})
 
-			categories, err := self.client.Categories()
-			require.NoError(t, err)
+			categories := R(t).NoError2(self.client.Categories())
 
 			i := slices.IndexFunc(categories, func(c *model.Category) bool {
 				return c.ID == category.ID
@@ -642,8 +628,7 @@ func (self *TestSuite) TestGoogle_renameTag_invalid(t *testing.T) {
 	logged := self.googleReader(t)
 	category := self.createCategory(t)
 
-	categories, err := self.client.Categories()
-	require.NoError(t, err)
+	categories := R(t).NoError2(self.client.Categories())
 
 	scenarios := []struct {
 		name   string
@@ -713,8 +698,7 @@ func (self *TestSuite) TestGoogle_renameTag_invalid(t *testing.T) {
 		})
 	}
 
-	got, err := self.client.Categories()
-	require.NoError(t, err)
+	got := R(t).NoError2(self.client.Categories())
 	assert.Equal(t, categories, got, "Expected the categories to be unchanged")
 }
 
@@ -728,8 +712,7 @@ func (self *TestSuite) TestGoogle_disableTag_ok(t *testing.T) {
 		CategoryID: category.ID,
 	})
 
-	categories, err := self.client.Categories()
-	require.NoError(t, err)
+	categories := R(t).NoError2(self.client.Categories())
 	categories = slices.DeleteFunc(categories, func(c *model.Category) bool {
 		return c.ID == category.ID || c.ID == tech.ID
 	})
@@ -742,14 +725,11 @@ func (self *TestSuite) TestGoogle_disableTag_ok(t *testing.T) {
 		},
 	})
 
-	got, err := self.client.Categories()
-	require.NoError(t, err)
+	got := R(t).NoError2(self.client.Categories())
 	assert.Equal(t, categories, got,
 		"Expected the remaining categories to be All and World")
 
-	feed, err := self.client.Feed(feedID)
-	require.NoError(t, err)
-	require.NotNil(t, feed)
+	feed := R(t).NoError2(self.client.Feed(feedID))
 	assert.Equal(t, "All", feed.Category.Title,
 		`Expected the feed to move to "All"`)
 }
@@ -784,8 +764,7 @@ func (self *TestSuite) TestGoogle_disableTag_invalid(t *testing.T) {
 
 	logged := self.googleReader(t)
 
-	categories, err := self.client.Categories()
-	require.NoError(t, err)
+	categories := R(t).NoError2(self.client.Categories())
 
 	for _, scenario := range scenarios {
 		t.Run(scenario.name, func(t *testing.T) {
@@ -796,8 +775,7 @@ func (self *TestSuite) TestGoogle_disableTag_invalid(t *testing.T) {
 		})
 	}
 
-	got, err := self.client.Categories()
-	require.NoError(t, err)
+	got := R(t).NoError2(self.client.Categories())
 	assert.Equal(t, categories, got, "Expected the categories to be unchanged")
 }
 
@@ -1855,9 +1833,7 @@ func (self *TestSuite) TestGoogle_usersCannotChangeOther(t *testing.T) {
 		})
 	}
 
-	feed, err := self.client.Feed(feedID)
-	require.NoError(t, err, "Expected the feed of the owner to remain")
-	require.NotNil(t, feed)
+	feed := R(t).NoError2(self.client.Feed(feedID))
 	assert.Equal(t, self.cfg.FeedTitle, feed.Title,
 		"Expected the feed title to be unchanged")
 	assert.Equal(t, category.Title, feed.Category.Title,
@@ -1868,13 +1844,11 @@ func (self *TestSuite) TestGoogle_usersCannotChangeOther(t *testing.T) {
 	})
 	assert.Equal(t, -1, i, "Expected the entries to be unchanged")
 
-	categories, err := self.client.Categories()
-	require.NoError(t, err)
+	categories := R(t).NoError2(self.client.Categories())
 	assert.Equal(t, []string{"All", category.Title}, categories.Titles(),
 		"Expected the categories of the owner to be unchanged")
 
-	categories, err = otherClient.Categories()
-	require.NoError(t, err)
+	categories = R(t).NoError2(otherClient.Categories())
 	assert.Equal(t, []string{"All"}, categories.Titles(),
 		"Expected the categories of the intruder to be unchanged")
 }

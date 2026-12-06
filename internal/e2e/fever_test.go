@@ -36,9 +36,7 @@ func (self *TestSuite) feverUser(t *testing.T, u *model.User,
 	t.Helper()
 
 	m := model.UserModificationRequest{FeverToken: &self.cfg.FeverToken}
-	user, err := client.UpdateUser(u.ID, &m)
-	require.NoError(t, err)
-	require.NotNil(t, user)
+	user := R(t).NoError2(client.UpdateUser(u.ID, &m))
 
 	fc := &feverClient{
 		BaseURL: self.cfg.BaseURL,
@@ -121,9 +119,7 @@ func (self *TestSuite) TestFever_unauthenticated(t *testing.T) {
 	assertEntryStatus := func(entryID int64, expected string) {
 		t.Helper()
 
-		entry, err := self.client.Entry(entryID)
-		require.NoError(t, err)
-		require.NotNil(t, entry)
+		entry := R(t).NoError2(self.client.Entry(entryID))
 		assert.Equal(t, expected, entry.Status)
 	}
 

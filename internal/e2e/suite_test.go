@@ -14,7 +14,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/stretchr/testify/suite"
 
 	"miniflux.app/v2/internal/client"
 	"miniflux.app/v2/internal/model"
@@ -36,8 +35,6 @@ func (self wrapT) NoError2[T any](resp T, err error) T {
 }
 
 type TestSuite struct {
-	suite.Suite
-
 	cfg   *integrationConfig
 	admin *client.Client
 
@@ -73,7 +70,6 @@ func TestEndpointSuite(t *testing.T) {
 		t.Run(method.Name, func(t *testing.T) {
 			t.Parallel()
 			testSuite := TestSuite{cfg: cfg, admin: admin}
-			testSuite.SetT(t)
 			testSuite.SetupTest(t)
 			t.Cleanup(func() { testSuite.TearDownTest(t) })
 			method.Func.Call([]reflect.Value{

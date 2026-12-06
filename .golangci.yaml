@@ -135,10 +135,6 @@ linters:
         - "-ST1021"
         - "-ST1022"
 
-    testifylint:
-      disable:
-        - "suite-method-signature"
-
     usetesting:
       # Enable/disable `os.Setenv()` detections.
       # Default: false
