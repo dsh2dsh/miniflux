@@ -95,6 +95,10 @@ func Serve(w http.ResponseWriter, r *http.Request) {
 	log.Debug("MediaProxy: Fetching remote resource")
 
 	rb := fetcher.NewRequestBuilder()
+	if u := config.MediaProxyHTTPClientProxyURL(); u != nil {
+		rb.WithCustomApplicationProxyURL(u).
+			UseCustomApplicationProxy(true)
+	}
 
 	if referer := rewrite.GetRefererForURL(mediaURL); referer != "" {
 		rb.WithHeader("Referer", referer)

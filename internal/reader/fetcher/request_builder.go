@@ -151,6 +151,11 @@ func (self *RequestBuilder) WithUsernameAndPassword(username, password string) *
 	return self
 }
 
+func (self *RequestBuilder) WithCustomApplicationProxyURL(u *url.URL) *RequestBuilder {
+	self.clientProxy = u
+	return self
+}
+
 func (self *RequestBuilder) UseCustomApplicationProxy(value bool) *RequestBuilder {
 	self.useClientProxy = value
 	return self

@@ -1086,3 +1086,35 @@ func TestMediaProxyContentTypeHandling(t *testing.T) {
 		})
 	}
 }
+
+func TestMediaProxyUsesMediaProxyHTTPClientProxy(t *testing.T) {
+	const upstreamBody = "image bytes"
+	var proxiedURL string
+	forwardProxy := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// A forward proxy receives the absolute URL of the requested resource.
+		proxiedURL = r.URL.String()
+		w.Header().Set("Content-Type", "image/png")
+		io.WriteString(w, upstreamBody)
+	}))
+	forwardProxy.Start()
+
+	t.Setenv("MEDIA_PROXY_HTTP_CLIENT_PROXY", forwardProxy.URL)
+	configureNoRateLimit(t)
+
+	mux := mux.New()
+	mux.NameHandleFunc("GET /proxy/{encodedDigest}/{encodedURL}", Serve, "proxy")
+	proxy := proxyRewriter{m: mux}
+
+	// The .invalid domain never resolves, so the media can only be fetched through the proxy.
+	const mediaURL = "http://media.invalid/image.png"
+	u, err := url.Parse(mediaURL)
+	require.NoError(t, err)
+	proxyPath := proxy.proxify(u).String()
+
+	recorder := httptest.NewRecorder()
+	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, proxyPath, nil))
+	assert.Equal(t, http.StatusOK, recorder.Code, "Unexpected status code")
+	assert.Equal(t, mediaURL, proxiedURL,
+		"Unexpected URL requested through the proxy")
+	assert.Equal(t, upstreamBody, recorder.Body.String(), "Unexpected body")
+}

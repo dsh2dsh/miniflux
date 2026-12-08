@@ -111,6 +111,7 @@ type envOptions struct {
 	MaintenanceMessage             string     `env:"MAINTENANCE_MESSAGE" validate:"required_with=MaintenanceMode"`
 	MaintenanceMode                bool       `env:"MAINTENANCE_MODE"`
 	MediaProxyCustomURL            *url.URL   `env:"MEDIA_PROXY_CUSTOM_URL"`
+	MediaProxyHTTPClientProxy      *url.URL   `env:"MEDIA_PROXY_HTTP_CLIENT_PROXY"`
 	MediaProxyHTTPClientTimeout    int        `env:"MEDIA_PROXY_HTTP_CLIENT_TIMEOUT" validate:"min=1"`
 	MediaProxyMode                 string     `env:"MEDIA_PROXY_MODE" validate:"required,oneof=none http-only all"`
 	MediaProxyPrivateKey           string     `env:"MEDIA_PROXY_PRIVATE_KEY"`
@@ -479,6 +480,7 @@ func (o *options) sortedOptions(redactSecret bool) []Option {
 		"MAINTENANCE_MESSAGE":                o.env.MaintenanceMessage,
 		"MAINTENANCE_MODE":                   o.env.MaintenanceMode,
 		"MEDIA_PROXY_CUSTOM_URL":             o.env.MediaProxyCustomURL,
+		"MEDIA_PROXY_HTTP_CLIENT_PROXY":      o.env.MediaProxyHTTPClientProxy,
 		"MEDIA_PROXY_HTTP_CLIENT_TIMEOUT":    o.env.MediaProxyHTTPClientTimeout,
 		"MEDIA_PROXY_MODE":                   o.env.MediaProxyMode,
 		"MEDIA_PROXY_PRIVATE_KEY":            mediaProxyPrivateKeyValue,
@@ -804,6 +806,10 @@ func MediaProxyResourceTypes() []string {
 
 // MediaCustomProxyURL returns the custom proxy URL for medias.
 func MediaCustomProxyURL() *url.URL { return opts.env.MediaProxyCustomURL }
+
+func MediaProxyHTTPClientProxyURL() *url.URL {
+	return opts.env.MediaProxyHTTPClientProxy
+}
 
 // MediaProxyHTTPClientTimeout returns the time limit in seconds before the
 // proxy HTTP client cancel the request.
