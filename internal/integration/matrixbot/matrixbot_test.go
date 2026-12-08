@@ -10,19 +10,16 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"miniflux.app/v2/internal/config"
 	"miniflux.app/v2/internal/model"
 )
 
 func TestPushEntriesLogsOutAfterSending(t *testing.T) {
 	t.Setenv("INTEGRATION_ALLOW_PRIVATE_NETWORKS", "1")
-	parsedOptions, err := config.NewConfigParser().ParseEnvironmentVariables()
-	if err != nil {
-		t.Fatal(err)
-	}
-	previousOptions := config.Opts
-	config.Opts = parsedOptions
-	t.Cleanup(func() { config.Opts = previousOptions })
+	t.Setenv("RATE_LIMIT_PER_SERVER", "0")
+	require.NoError(t, config.Load(""))
 
 	var calls []string
 	var server *httptest.Server
@@ -55,7 +52,7 @@ func TestPushEntriesLogsOutAfterSending(t *testing.T) {
 
 	feed := &model.Feed{Title: "Feed"}
 	entries := model.Entries{{Title: "Entry", URL: "https://example.org/entry"}}
-	if err := PushEntries(feed, entries, server.URL, "bot", "secret", "!room:example.org"); err != nil {
+	if err := PushEntries(t.Context(), feed, entries, server.URL, "bot", "secret", "!room:example.org"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 

@@ -11,9 +11,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"miniflux.app/v2/internal/crypto"
 	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/version"
 )
 
 type Client struct {
@@ -108,6 +110,35 @@ func (c *Client) Login(ctx context.Context, homeServerURL, matrixUsername,
 		return nil, fmt.Errorf("matrix: unable to decode login response: %w", err)
 	}
 	return &loginResponse, nil
+}
+
+// Specs https://spec.matrix.org/v1.8/client-server-api/#post_matrixclientv3logout
+func (c *Client) Logout(ctx context.Context, homeServerURL, accessToken string) error {
+	endpointURL, err := url.JoinPath(homeServerURL, "/_matrix/client/v3/logout")
+	if err != nil {
+		return fmt.Errorf("matrix: unable to join base URL and path: %w", err)
+	}
+
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpointURL, strings.NewReader("{}"))
+	if err != nil {
+		return fmt.Errorf("matrix: unable to create request: %w", err)
+	}
+
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept", "application/json")
+	request.Header.Set("User-Agent", "Miniflux/"+version.Version)
+	request.Header.Set("Authorization", "Bearer "+accessToken)
+
+	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	if err != nil {
+		return fmt.Errorf("matrix: unable to send request: %w", err)
+	}
+	defer response.Close()
+
+	if response.StatusCode() >= 400 {
+		return fmt.Errorf("matrix: unexpected response from %s status code is %d", endpointURL, response.StatusCode())
+	}
+	return nil
 }
 
 // Specs https://spec.matrix.org/v1.8/client-server-api/#put_matrixclientv3roomsroomidsendeventtypetxnid

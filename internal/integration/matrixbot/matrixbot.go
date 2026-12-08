@@ -6,8 +6,10 @@ package matrixbot
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 
+	"miniflux.app/v2/internal/logging"
 	"miniflux.app/v2/internal/model"
 )
 
@@ -26,6 +28,15 @@ func PushEntries(ctx context.Context, feed *model.Feed, entries model.Entries,
 	if err != nil {
 		return err
 	}
+
+	// Each login creates a new device on the homeserver, so log out to remove it.
+	defer func() {
+		err := client.Logout(ctx, discovery.HomeServerInformation.BaseURL, loginResponse.AccessToken)
+		if err != nil {
+			logging.FromContext(ctx).Warn("Unable to log out from Matrix",
+				slog.Any("error", err))
+		}
+	}()
 
 	textMessages := make([]string, len(entries))
 	formattedTextMessages := make([]string, len(entries))
