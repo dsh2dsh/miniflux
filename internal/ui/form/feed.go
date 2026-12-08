@@ -44,6 +44,8 @@ type FeedForm struct {
 	NtfyEnabled                 bool
 	NtfyPriority                int
 	NtfyTopic                   string
+	GotifyEnabled               bool
+	GotifyToken                 string
 	PushoverEnabled             bool
 	PushoverPriority            int
 	ProxyURL                    string
@@ -112,6 +114,8 @@ func (self *FeedForm) Merge(feed *model.Feed) *model.Feed {
 	feed.NtfyEnabled = self.NtfyEnabled
 	feed.NtfyPriority = self.NtfyPriority
 	feed.NtfyTopic = self.NtfyTopic
+	feed.Extra.GotifyEnabled = self.GotifyEnabled
+	feed.Extra.GotifyToken = self.GotifyToken
 	feed.PushoverEnabled = self.PushoverEnabled
 	feed.PushoverPriority = self.PushoverPriority
 	feed.ProxyURL = self.ProxyURL
@@ -167,6 +171,8 @@ func NewFeedForm(r *http.Request) *FeedForm {
 		NtfyEnabled:                 r.FormValue("ntfy_enabled") == "1",
 		NtfyPriority:                ntfyPriority,
 		NtfyTopic:                   r.FormValue("ntfy_topic"),
+		GotifyEnabled:               r.FormValue("gotify_enabled") == "1",
+		GotifyToken:                 r.FormValue("gotify_token"),
 		PushoverEnabled:             r.FormValue("pushover_enabled") == "1",
 		PushoverPriority:            pushoverPriority,
 		ProxyURL:                    r.FormValue("proxy_url"),

@@ -90,6 +90,8 @@ type FeedExtra struct {
 	BlockAuthors        []string `json:"blockAuthors,omitempty"`
 	BlockMarkRead       bool     `json:"blockMarkRead,omitzero"`
 	CommentsURLTemplate string   `json:"comments_url_template,omitempty"`
+	GotifyEnabled       bool     `json:"gotify_enabled,omitzero"`
+	GotifyToken         string   `json:"gotify_token,omitzero"`
 	IgnoreEntryUpdates  bool     `json:"ignore_entry_updates,omitzero"`
 	ScraperProxyId      string   `json:"scraperProxyId,omitempty"`
 

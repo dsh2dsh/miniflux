@@ -669,7 +669,12 @@ func PushEntries(ctx context.Context, feed *model.Feed, entries model.Entries,
 		}
 	}
 
-	if userIntegrations.GotifyEnabled {
+	if userIntegrations.GotifyEnabled && feed.Extra.GotifyEnabled {
+		gotifyToken := feed.Extra.GotifyToken
+		if gotifyToken == "" {
+			gotifyToken = userIntegrations.GotifyToken
+		}
+
 		slog.Debug("Sending new entries to Gotify",
 			slog.Int64("user_id", user.ID),
 			slog.Int("nb_entries", len(entries)),
@@ -677,7 +682,7 @@ func PushEntries(ctx context.Context, feed *model.Feed, entries model.Entries,
 
 		client := gotify.NewClient(
 			userIntegrations.GotifyURL,
-			userIntegrations.GotifyToken,
+			gotifyToken,
 			userIntegrations.GotifyPriority)
 
 		if err := client.SendMessages(ctx, feed, entries); err != nil {
