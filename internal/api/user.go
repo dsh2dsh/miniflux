@@ -4,8 +4,6 @@
 package api
 
 import (
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"strconv"
@@ -27,20 +25,19 @@ func (h *handler) createUser(w http.ResponseWriter, r *http.Request,
 		return nil, response.ErrForbidden
 	}
 
-	var createRequest model.UserCreationRequest
-	dec := jsontext.NewDecoder(r.Body)
-	if err := json.UnmarshalDecode(dec, &createRequest); err != nil {
+	createRequest, err := request.JSON[*model.UserCreationRequest](r)
+	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
 	ctx := r.Context()
 	lerr := validator.ValidateUserCreationWithPassword(ctx, h.store,
-		&createRequest)
+		createRequest)
 	if lerr != nil {
 		return nil, response.WrapBadRequest(lerr)
 	}
 
-	user, err := h.store.CreateUser(ctx, &createRequest)
+	user, err := h.store.CreateUser(ctx, createRequest)
 	if err != nil {
 		return nil, err
 	}
@@ -50,9 +47,9 @@ func (h *handler) createUser(w http.ResponseWriter, r *http.Request,
 func (h *handler) updateUser(w http.ResponseWriter, r *http.Request,
 ) (*model.User, error) {
 	id := request.RouteInt64Param(r, "userID")
-	var m model.UserModificationRequest
-	dec := jsontext.NewDecoder(r.Body)
-	if err := json.UnmarshalDecode(dec, &m); err != nil {
+
+	m, err := request.JSON[*model.UserModificationRequest](r)
+	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
@@ -75,7 +72,7 @@ func (h *handler) updateUser(w http.ResponseWriter, r *http.Request,
 		}
 	}
 
-	lerr := validator.ValidateUserModification(ctx, h.store, user.ID, &m)
+	lerr := validator.ValidateUserModification(ctx, h.store, user.ID, m)
 	if lerr != nil {
 		return nil, response.WrapBadRequest(lerr)
 	}
@@ -188,8 +185,7 @@ func (h *handler) createUserAPIKey(w http.ResponseWriter, r *http.Request,
 		return nil, response.ErrForbidden
 	}
 
-	var createRequest model.APIKeyCreationRequest
-	err := json.UnmarshalDecode(jsontext.NewDecoder(r.Body), &createRequest)
+	createRequest, err := request.JSON[*model.APIKeyCreationRequest](r)
 	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
@@ -197,7 +193,7 @@ func (h *handler) createUserAPIKey(w http.ResponseWriter, r *http.Request,
 	ctx := r.Context()
 	userID := request.RouteInt64Param(r, "userID")
 
-	err = validator.ValidateAPIKeyCreation(ctx, h.store, userID, &createRequest)
+	err = validator.ValidateAPIKeyCreation(ctx, h.store, userID, createRequest)
 	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}

@@ -1,8 +1,6 @@
 package api
 
 import (
-	"encoding/json/jsontext"
-	json_parser "encoding/json/v2"
 	"errors"
 	"fmt"
 	"net/http"
@@ -23,9 +21,8 @@ import (
 
 func (h *handler) importEntries(w http.ResponseWriter, r *http.Request,
 ) (*entriesResponse, error) {
-	var importReq model.ImportEntries
-	dec := jsontext.NewDecoder(r.Body)
-	if err := json_parser.UnmarshalDecode(dec, &importReq); err != nil {
+	importReq, err := request.JSON[*model.ImportEntries](r)
+	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 

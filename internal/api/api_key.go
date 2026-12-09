@@ -4,8 +4,6 @@
 package api
 
 import (
-	"encoding/json/jsontext"
-	json_parser "encoding/json/v2"
 	"net/http"
 
 	"miniflux.app/v2/internal/http/request"
@@ -16,16 +14,14 @@ import (
 
 func (h *handler) createAPIKey(w http.ResponseWriter, r *http.Request,
 ) (*model.APIKey, error) {
-	var createRequest model.APIKeyCreationRequest
-	dec := jsontext.NewDecoder(r.Body)
-	err := json_parser.UnmarshalDecode(dec, &createRequest)
+	createRequest, err := request.JSON[*model.APIKeyCreationRequest](r)
 	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
 	ctx := r.Context()
 	userID := request.UserID(r)
-	lerr := validator.ValidateAPIKeyCreation(ctx, h.store, userID, &createRequest)
+	lerr := validator.ValidateAPIKeyCreation(ctx, h.store, userID, createRequest)
 	if lerr != nil {
 		return nil, response.WrapBadRequest(lerr)
 	}

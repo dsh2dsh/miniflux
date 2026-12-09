@@ -4,8 +4,6 @@
 package api
 
 import (
-	"encoding/json/jsontext"
-	json_parser "encoding/json/v2"
 	"net/http"
 
 	"miniflux.app/v2/internal/http/request"
@@ -18,20 +16,19 @@ import (
 
 func (h *handler) discoverSubscriptions(w http.ResponseWriter, r *http.Request,
 ) (subscription.Subscriptions, error) {
-	var discovery model.SubscriptionDiscoveryRequest
-	dec := jsontext.NewDecoder(r.Body)
-	if err := json_parser.UnmarshalDecode(dec, &discovery); err != nil {
+	discovery, err := request.JSON[*model.SubscriptionDiscoveryRequest](r)
+	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
-	if lerr := validator.ValidateSubscriptionDiscovery(&discovery); lerr != nil {
+	if lerr := validator.ValidateSubscriptionDiscovery(discovery); lerr != nil {
 		return nil, response.WrapBadRequest(lerr)
 	}
 
 	user := request.User(r)
 	s, lerr := subscription.
 		NewSubscriptionFinder().
-		FindSubscriptions(r.Context(), NewRequestDiscovery(&discovery),
+		FindSubscriptions(r.Context(), NewRequestDiscovery(discovery),
 			discovery.URL,
 			user.Integration().RSSBridgeURLIfEnabled(),
 			user.Integration().RSSBridgeTokenIfEnabled())

@@ -4,8 +4,6 @@
 package api
 
 import (
-	"encoding/json/jsontext"
-	json_parser "encoding/json/v2"
 	"log/slog"
 	"net/http"
 	"time"
@@ -26,9 +24,8 @@ func (h *handler) createFeed(w http.ResponseWriter, r *http.Request,
 	ctx := r.Context()
 	userID := request.UserID(r)
 
-	var createRequest model.FeedCreationRequest
-	dec := jsontext.NewDecoder(r.Body)
-	if err := json_parser.UnmarshalDecode(dec, &createRequest); err != nil {
+	createRequest, err := request.JSON[*model.FeedCreationRequest](r)
+	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
@@ -43,13 +40,13 @@ func (h *handler) createFeed(w http.ResponseWriter, r *http.Request,
 		createRequest.CategoryID = category.ID
 	}
 
-	lerr := validator.ValidateFeedCreation(ctx, h.store, userID, &createRequest)
+	lerr := validator.ValidateFeedCreation(ctx, h.store, userID, createRequest)
 	if lerr != nil {
 		return nil, response.WrapBadRequest(lerr)
 	}
 
 	feed, localizedError := feedHandler.New(h.store, userID, h.templates).
-		FromRequest(ctx, &createRequest)
+		FromRequest(ctx, createRequest)
 	if localizedError != nil {
 		return nil, localizedError
 	}
@@ -102,9 +99,8 @@ func (h *handler) refreshAllFeeds(w http.ResponseWriter, r *http.Request,
 
 func (h *handler) updateFeed(w http.ResponseWriter, r *http.Request,
 ) (*model.Feed, error) {
-	var modifyRequest model.FeedModificationRequest
-	dec := jsontext.NewDecoder(r.Body)
-	if err := json_parser.UnmarshalDecode(dec, &modifyRequest); err != nil {
+	modifyRequest, err := request.JSON[*model.FeedModificationRequest](r)
+	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
@@ -120,7 +116,7 @@ func (h *handler) updateFeed(w http.ResponseWriter, r *http.Request,
 	}
 
 	lerr := validator.ValidateFeedModification(ctx, h.store, userID,
-		feed.ID, &modifyRequest)
+		feed.ID, modifyRequest)
 	if lerr != nil {
 		return nil, response.WrapBadRequest(lerr)
 	}

@@ -4,8 +4,6 @@
 package api
 
 import (
-	"encoding/json/jsontext"
-	json_parser "encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -20,21 +18,20 @@ import (
 
 func (h *handler) createCategory(w http.ResponseWriter, r *http.Request,
 ) (*model.Category, error) {
-	var createRequest model.CategoryCreationRequest
-	dec := jsontext.NewDecoder(r.Body)
-	if err := json_parser.UnmarshalDecode(dec, &createRequest); err != nil {
+	createRequest, err := request.JSON[*model.CategoryCreationRequest](r)
+	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
 	userID := request.UserID(r)
 	ctx := r.Context()
 	lerr := validator.ValidateCategoryCreation(ctx, h.store, userID,
-		&createRequest)
+		createRequest)
 	if lerr != nil {
 		return nil, response.WrapBadRequest(lerr)
 	}
 
-	category, err := h.store.CreateCategory(ctx, userID, &createRequest)
+	category, err := h.store.CreateCategory(ctx, userID, createRequest)
 	if err != nil {
 		return nil, err
 	}
@@ -54,14 +51,13 @@ func (h *handler) updateCategory(w http.ResponseWriter, r *http.Request,
 		return nil, response.ErrNotFound
 	}
 
-	var modifyRequest model.CategoryModificationRequest
-	dec := jsontext.NewDecoder(r.Body)
-	if err := json_parser.UnmarshalDecode(dec, &modifyRequest); err != nil {
+	modifyRequest, err := request.JSON[*model.CategoryModificationRequest](r)
+	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
 	lerr := validator.ValidateCategoryModification(ctx, h.store, userID,
-		category.ID, &modifyRequest)
+		category.ID, modifyRequest)
 	if lerr != nil {
 		return nil, response.WrapBadRequest(lerr)
 	}

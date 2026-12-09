@@ -4,8 +4,6 @@
 package api
 
 import (
-	"encoding/json/jsontext"
-	json_parser "encoding/json/v2"
 	"errors"
 	"net/http"
 
@@ -68,13 +66,12 @@ func (h *handler) getEntry(w http.ResponseWriter, r *http.Request,
 }
 
 func (h *handler) setEntryStatus(w http.ResponseWriter, r *http.Request) error {
-	var updateRequest model.EntriesStatusUpdateRequest
-	dec := jsontext.NewDecoder(r.Body)
-	if err := json_parser.UnmarshalDecode(dec, &updateRequest); err != nil {
+	updateRequest, err := request.JSON[*model.EntriesStatusUpdateRequest](r)
+	if err != nil {
 		return response.WrapBadRequest(err)
 	}
 
-	err := validator.ValidateEntriesStatusUpdateRequest(&updateRequest)
+	err = validator.ValidateEntriesStatusUpdateRequest(updateRequest)
 	if err != nil {
 		return response.WrapBadRequest(err)
 	}
@@ -133,13 +130,12 @@ func (h *handler) saveEntry(w http.ResponseWriter, r *http.Request) error {
 
 func (h *handler) updateEntry(w http.ResponseWriter, r *http.Request,
 ) (*model.Entry, error) {
-	var updateRequest model.EntryUpdateRequest
-	dec := jsontext.NewDecoder(r.Body)
-	if err := json_parser.UnmarshalDecode(dec, &updateRequest); err != nil {
+	updateRequest, err := request.JSON[*model.EntryUpdateRequest](r)
+	if err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
-	if err := validator.ValidateEntryModification(&updateRequest); err != nil {
+	if err := validator.ValidateEntryModification(updateRequest); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 

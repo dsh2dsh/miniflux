@@ -4,8 +4,6 @@
 package api
 
 import (
-	"encoding/json/jsontext"
-	stdjson "encoding/json/v2"
 	"net/http"
 
 	"miniflux.app/v2/internal/http/request"
@@ -16,13 +14,12 @@ import (
 
 func (h *handler) updateEnclosureAt(w http.ResponseWriter, r *http.Request,
 ) error {
-	var data model.EnclosureUpdateRequest
-	dec := jsontext.NewDecoder(r.Body)
-	if err := stdjson.UnmarshalDecode(dec, &data); err != nil {
+	data, err := request.JSON[*model.EnclosureUpdateRequest](r)
+	if err != nil {
 		return response.WrapBadRequest(err)
 	}
 
-	if err := validator.ValidateEnclosureUpdateRequest(&data); err != nil {
+	if err := validator.ValidateEnclosureUpdateRequest(data); err != nil {
 		return response.WrapBadRequest(err)
 	}
 
