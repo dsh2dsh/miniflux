@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"runtime"
 
+	"miniflux.app/v2/internal/http/middleware"
 	"miniflux.app/v2/internal/http/mux"
 	"miniflux.app/v2/internal/http/response"
 	"miniflux.app/v2/internal/storage"
@@ -29,7 +30,12 @@ func Serve(m *mux.ServeMux, store *storage.Storage, pool *worker.Pool,
 	t *template.Engine,
 ) {
 	m = m.PrefixGroup(PathPrefix)
-	m.Use(WithKeyAuth(store), WithBasicAuth(store), CORS, requestUser)
+	m.Use(
+		middleware.CrossOriginProtection(),
+		WithKeyAuth(store),
+		CORS,
+		requestUser,
+	)
 
 	handler := &handler{
 		store:     store,
