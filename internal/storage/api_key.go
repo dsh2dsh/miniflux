@@ -67,6 +67,12 @@ func (s *Storage) CreateAPIKey(ctx context.Context, userID int64,
 	description string,
 ) (*model.APIKey, error) {
 	token := crypto.GenerateRandomStringHex(32)
+	return s.AddAPIKey(ctx, userID, token, description)
+}
+
+func (s *Storage) AddAPIKey(ctx context.Context, userID int64, token,
+	description string,
+) (*model.APIKey, error) {
 	rows, _ := s.db.Query(ctx, `
 INSERT INTO api_keys (user_id, token, description)
               VALUES ($1,      $2,    $3)

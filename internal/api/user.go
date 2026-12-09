@@ -5,7 +5,7 @@ package api
 
 import (
 	"encoding/json/jsontext"
-	json_parser "encoding/json/v2"
+	"encoding/json/v2"
 	"errors"
 	"net/http"
 	"strconv"
@@ -29,7 +29,7 @@ func (h *handler) createUser(w http.ResponseWriter, r *http.Request,
 
 	var createRequest model.UserCreationRequest
 	dec := jsontext.NewDecoder(r.Body)
-	if err := json_parser.UnmarshalDecode(dec, &createRequest); err != nil {
+	if err := json.UnmarshalDecode(dec, &createRequest); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
@@ -52,7 +52,7 @@ func (h *handler) updateUser(w http.ResponseWriter, r *http.Request,
 	id := request.RouteInt64Param(r, "userID")
 	var m model.UserModificationRequest
 	dec := jsontext.NewDecoder(r.Body)
-	if err := json_parser.UnmarshalDecode(dec, &m); err != nil {
+	if err := json.UnmarshalDecode(dec, &m); err != nil {
 		return nil, response.WrapBadRequest(err)
 	}
 
@@ -180,4 +180,31 @@ func (h *handler) removeUser(w http.ResponseWriter, r *http.Request) error {
 		return response.ErrNotFound
 	}
 	return nil
+}
+
+func (h *handler) createUserAPIKey(w http.ResponseWriter, r *http.Request,
+) (*model.APIKey, error) {
+	if !request.IsAdminUser(r) {
+		return nil, response.ErrForbidden
+	}
+
+	var createRequest model.APIKeyCreationRequest
+	err := json.UnmarshalDecode(jsontext.NewDecoder(r.Body), &createRequest)
+	if err != nil {
+		return nil, response.WrapBadRequest(err)
+	}
+
+	ctx := r.Context()
+	userID := request.RouteInt64Param(r, "userID")
+
+	err = validator.ValidateAPIKeyCreation(ctx, h.store, userID, &createRequest)
+	if err != nil {
+		return nil, response.WrapBadRequest(err)
+	}
+
+	apiKey, err := h.store.CreateAPIKey(ctx, userID, createRequest.Description)
+	if err != nil {
+		return nil, err
+	}
+	return apiKey, nil
 }

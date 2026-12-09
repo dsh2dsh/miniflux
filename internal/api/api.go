@@ -43,6 +43,8 @@ func Serve(m *mux.ServeMux, store *storage.Storage, pool *worker.Pool,
 		HandleFunc("GET /users/{userID}", response.JSON(handler.userByID)).
 		HandleFunc("PUT /users/{userID}",
 			response.CreatedJSON(handler.updateUser)).
+		HandleFunc("POST /users/{userID}/api-keys",
+			response.CreatedJSON(handler.createUserAPIKey)).
 		HandleFunc("DELETE /users/{userID}",
 			response.NoContentJSON(handler.removeUser)).
 		HandleFunc("/users/{userID}/mark-all-as-read",
