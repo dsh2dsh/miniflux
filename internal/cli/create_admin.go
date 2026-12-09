@@ -30,18 +30,19 @@ func createAdminUserFromEnvironmentVariables(ctx context.Context,
 ) error {
 	return createAdminUser(ctx, store,
 		config.AdminUsername(),
-		config.AdminPassword())
+		config.AdminPassword(),
+		config.AdminAPIKey())
 }
 
 func createAdminUserFromInteractiveTerminal(ctx context.Context,
 	store *storage.Storage,
 ) error {
 	username, password := askCredentials()
-	return createAdminUser(ctx, store, username, password)
+	return createAdminUser(ctx, store, username, password, "")
 }
 
 func createAdminUser(ctx context.Context, store *storage.Storage, username,
-	password string,
+	password, token string,
 ) error {
 	userCreationRequest := model.UserCreationRequest{
 		Username: username,
@@ -65,6 +66,14 @@ func createAdminUser(ctx context.Context, store *storage.Storage, username,
 	user, err := store.CreateUser(ctx, &userCreationRequest)
 	if err != nil {
 		return err
+	}
+
+	if token != "" {
+		_, err := store.AddAPIKey(ctx, user.ID, token,
+			"created from ADMIN_API_KEY")
+		if err != nil {
+			return err
+		}
 	}
 
 	slog.Info("Created new admin user",

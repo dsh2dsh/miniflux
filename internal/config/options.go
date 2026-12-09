@@ -54,6 +54,7 @@ func (self *HostLimits) withDefaults(connections int64, rate float64,
 }
 
 type envOptions struct {
+	AdminAPIKey                    string     `env:"ADMIN_API_KEY"`
 	AdminPassword                  string     `env:"ADMIN_PASSWORD"`
 	AdminPasswordFile              *string    `env:"ADMIN_PASSWORD_FILE,file"`
 	AdminUsername                  string     `env:"ADMIN_USERNAME"`
@@ -425,6 +426,7 @@ func (o *options) sortedOptions(redactSecret bool) []Option {
 	}
 
 	keyValues := map[string]any{
+		"ADMIN_API_KEY":                      secretValue(o.env.AdminAPIKey, redactSecret),
 		"ADMIN_PASSWORD":                     secretValue(o.env.AdminPassword, redactSecret),
 		"ADMIN_USERNAME":                     o.env.AdminUsername,
 		"AUTH_PROXY_HEADER":                  o.env.AuthProxyHeader,
@@ -767,6 +769,8 @@ func AdminUsername() string { return opts.env.AdminUsername }
 
 // AdminPassword returns the admin password if defined.
 func AdminPassword() string { return opts.env.AdminPassword }
+
+func AdminAPIKey() string { return opts.env.AdminAPIKey }
 
 // FetchYouTubeWatchTime returns true if the YouTube video duration should be
 // fetched and used as a reading time.
