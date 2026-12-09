@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -46,8 +47,7 @@ type TestSuite struct {
 
 func TestEndpointSuite(t *testing.T) {
 	cfg := newIntegrationConfig(t)
-	admin := client.NewClient(cfg.BaseURL, cfg.AdminUsername,
-		cfg.AdminPassword)
+	admin := client.NewClient(cfg.BaseURL, cfg.AdminAPIKey)
 	require.NotNil(t, admin)
 	require.NoError(t, admin.Healthcheck())
 
@@ -97,15 +97,23 @@ func (self *TestSuite) makeRandomUser(t *testing.T) (*model.User,
 	t.Helper()
 
 	username := self.cfg.RandomUsername()
-	user, err := self.admin.CreateUser(username, self.cfg.RegularPassword, false)
-	require.NoError(t, err)
-	require.NotNil(t, user)
+	user := R(t).NoError2(
+		self.admin.CreateUser(username, self.cfg.RegularPassword, false))
 	require.Equal(t, username, user.Username, "Invalid username")
 
-	client := client.NewClient(self.cfg.BaseURL, user.Username,
-		self.cfg.RegularPassword)
+	apiKey := R(t).NoError2(self.admin.CreateUserAPIKey(
+		self.withTimeout(t), user.ID, "e2e test API key"))
+	require.NotEmpty(t, apiKey.Token, "Expected generated API token")
+
+	client := client.NewClient(self.cfg.BaseURL, apiKey.Token)
 	require.NotNil(t, client)
 	return user, client
+}
+
+func (self *TestSuite) withTimeout(t *testing.T) context.Context {
+	ctx, cancel := context.WithTimeout(t.Context(), self.cfg.ClientTimeout)
+	t.Cleanup(cancel)
+	return ctx
 }
 
 func (self *TestSuite) TearDownTest(t *testing.T) {

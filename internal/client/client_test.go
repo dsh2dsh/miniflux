@@ -107,12 +107,12 @@ func expectFromJSON[T any](
 }
 
 func TestNewClient_IncorrectEndpoint(t *testing.T) {
-	client := NewClient("incorrect url")
+	client := NewClient("incorrect url", "")
 	require.NotNil(t, client)
 	_, err := client.Users()
 	require.Error(t, err, "Using an incorrect URL should raise an error")
 
-	client = NewClient("")
+	client = NewClient("", "")
 	require.NotNil(t, client)
 	_, err = client.Users()
 	require.Error(t, err, "Using an empty URL should raise an error")

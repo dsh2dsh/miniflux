@@ -95,8 +95,7 @@ func waitReady(cmd *exec.Cmd) error {
 	if baseURL == "" {
 		baseURL = "http://" + os.Getenv("LISTEN_ADDR")
 	}
-	api := client.NewClient(baseURL, os.Getenv("ADMIN_USERNAME"),
-		os.Getenv("ADMIN_PASSWORD"))
+	api := client.NewClient(baseURL, os.Getenv("ADMIN_API_KEY"))
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()

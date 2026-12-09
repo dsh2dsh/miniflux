@@ -38,8 +38,6 @@ type errorResponse struct {
 
 type request struct {
 	endpoint string
-	username string
-	password string
 	apiKey   string
 	client   *http.Client
 }
@@ -90,10 +88,6 @@ func (r *request) execute(
 	}
 
 	request.Header = r.buildHeaders()
-
-	if r.username != "" && r.password != "" {
-		request.SetBasicAuth(r.username, r.password)
-	}
 
 	if data != nil {
 		switch data := data.(type) {

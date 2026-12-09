@@ -14,14 +14,6 @@ func WithAPIKey(apiKey string) Option {
 	}
 }
 
-// WithCredentials sets the username and password for the client.
-func WithCredentials(username, password string) Option {
-	return func(r *request) {
-		r.username = username
-		r.password = password
-	}
-}
-
 // WithHTTPClient sets the HTTP client for the client.
 func WithHTTPClient(client *http.Client) Option {
 	return func(r *request) {

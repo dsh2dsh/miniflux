@@ -43,10 +43,8 @@ func requestUser(next http.Handler) http.Handler {
 		ctx := r.Context()
 		user := request.User(r)
 		if user == nil {
-			logging.FromContext(ctx).Warn(
-				"[API] No Basic HTTP Authentication header sent with the request",
+			logging.FromContext(ctx).Warn("[API] User not authenticated",
 				slog.Bool("authentication_failed", true))
-			w.Header().Set("WWW-Authenticate", `Basic realm="Restricted"`)
 			response.UnauthorizedJSON(w, r)
 			return
 		}
@@ -79,17 +77,19 @@ func (self *keyAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token := r.Header.Get("X-Auth-Token")
-	if token == "" {
-		self.next.ServeHTTP(w, r)
-		return
-	}
-
 	clientIP := request.ClientIP(r)
 	log := logging.FromContext(ctx).With(
 		slog.String("client_ip", clientIP),
 		slog.String("request", r.Method+" "+r.URL.Path),
 		slog.String("user_agent", r.UserAgent()))
+
+	token := r.Header.Get("X-Auth-Token")
+	if token == "" {
+		log.Warn("[API] No token authentication header sent with the request",
+			slog.Bool("authentication_failed", true))
+		response.UnauthorizedJSON(w, r)
+		return
+	}
 
 	user, apiKey, err := self.store.UserAPIKey(ctx, token)
 	if err != nil {
@@ -108,11 +108,11 @@ func (self *keyAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"[API] User authenticated successfully with the API Token Authentication",
 		slog.Bool("authentication_successful", true))
 
-	g, ctx := errgroup.WithContext(ctx)
+	g, ctx2 := errgroup.WithContext(ctx)
 	userLastLogin := user.LastLoginAt
 	if userLastLogin == nil || time.Since(*userLastLogin) > 5*time.Minute {
 		g.Go(func() error {
-			if err := self.store.SetLastLogin(ctx, user.ID); err != nil {
+			if err := self.store.SetLastLogin(ctx2, user.ID); err != nil {
 				log.Error("[API] failed set last login", slog.Any("error", err))
 				return err
 			}
@@ -123,7 +123,7 @@ func (self *keyAuth) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	keyLastUsed := apiKey.LastUsedAt
 	if keyLastUsed == nil || time.Since(*keyLastUsed) > 5*time.Minute {
 		g.Go(func() error {
-			err := self.store.SetAPIKeyUsedTimestamp(ctx, user.ID, token)
+			err := self.store.SetAPIKeyUsedTimestamp(ctx2, user.ID, token)
 			if err != nil {
 				log.Error("[API] failed set key used timestamp", slog.Any("error", err))
 				return err

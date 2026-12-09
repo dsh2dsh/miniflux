@@ -28,20 +28,13 @@ type Client struct {
 // Deprecated: use NewClient instead.
 //
 //go:fix inline
-func New(endpoint string, credentials ...string) *Client {
-	return NewClient(endpoint, credentials...)
+func New(endpoint, apiKey string) *Client {
+	return NewClient(endpoint, apiKey)
 }
 
 // NewClient returns a new Miniflux client.
-func NewClient(endpoint string, credentials ...string) *Client {
-	switch len(credentials) {
-	case 2:
-		return NewClientWithOptions(endpoint, WithCredentials(credentials[0], credentials[1]))
-	case 1:
-		return NewClientWithOptions(endpoint, WithAPIKey(credentials[0]))
-	default:
-		return NewClientWithOptions(endpoint)
-	}
+func NewClient(endpoint, apiKey string) *Client {
+	return NewClientWithOptions(endpoint, WithAPIKey(apiKey))
 }
 
 // NewClientWithOptions returns a new Miniflux client with options.
@@ -260,6 +253,27 @@ func (c *Client) UpdateUserContext(ctx context.Context, userID int64, userChange
 	}
 
 	return u, nil
+}
+
+func (c *Client) CreateUserAPIKey(ctx context.Context, userID int64,
+	description string,
+) (*model.APIKey, error) {
+	endpoint := "/v1/users/" + strconv.FormatInt(userID, 10) + "/api-keys"
+
+	body, err := c.request.Post(ctx, endpoint, &model.APIKeyCreationRequest{
+		Description: description,
+	})
+	if err != nil {
+		return nil, err
+	}
+	defer body.Close()
+
+	var apiKey *model.APIKey
+	err = json.UnmarshalDecode(jsontext.NewDecoder(body), &apiKey)
+	if err != nil {
+		return nil, fmt.Errorf("miniflux: response error: %w", err)
+	}
+	return apiKey, nil
 }
 
 // DeleteUser removes a user from the system.

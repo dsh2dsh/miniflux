@@ -26,7 +26,7 @@ func (self *TestSuite) TestVersionEndpoint(t *testing.T) {
 }
 
 func (self *TestSuite) TestInvalidCredentials(t *testing.T) {
-	api := client.NewClient(self.cfg.BaseURL, "invalid", "invalid")
+	api := client.NewClient(self.cfg.BaseURL, "invalid")
 	require.NotNil(t, api)
 
 	_, err := api.Users()
@@ -88,6 +88,14 @@ func (self *TestSuite) TestCreateUserEndpointAsRegularUser(t *testing.T) {
 		self.cfg.RegularPassword, false)
 	require.Error(t, err,
 		"Regular users should not have access to the create user endpoint")
+}
+
+func (self *TestSuite) TestCreateUserAPIKey_regularUser(t *testing.T) {
+	_, err := self.client.CreateUserAPIKey(self.withTimeout(t),
+		int64(math.MaxInt64), "")
+	t.Log(err)
+	require.Error(t, err,
+		"Regular users should not be able to create another users api key")
 }
 
 func (self *TestSuite) TestCannotCreateDuplicateUser(t *testing.T) {
@@ -301,9 +309,8 @@ func (self *TestSuite) TestRegularUsersCannotUpdateOtherUsers(t *testing.T) {
 }
 
 func (self *TestSuite) TestAPIKeysEndpoint(t *testing.T) {
-	apiKeys, err := self.client.APIKeys()
-	require.NoError(t, err)
-	assert.Empty(t, apiKeys, "Expected no API keys")
+	apiKeys := R(t).NoError2(self.client.APIKeys())
+	require.Len(t, apiKeys, 1, "Expected 1 API key")
 
 	// Create an API key for the user.
 	apiKey := R(t).NoError2(self.client.CreateAPIKey("Test API Key"))
@@ -313,16 +320,17 @@ func (self *TestSuite) TestAPIKeysEndpoint(t *testing.T) {
 	assert.Equal(t, "Test API Key", apiKey.Description, "Invalid API key description")
 
 	// Create a duplicate API key with the same description.
-	_, err = self.client.CreateAPIKey("Test API Key")
+	_, err := self.client.CreateAPIKey("Test API Key")
 	t.Log(err)
 	require.Error(t, err,
 		"Creating a duplicate API key with the same description should raise an error")
 
 	// Fetch the API keys again.
-	apiKeys = R(t).NoError2(self.client.APIKeys())
+	apiKeys2 := R(t).NoError2(self.client.APIKeys())
 	expected := *apiKey
 	expected.Token = ""
-	assert.Equal(t, []model.APIKey{expected}, apiKeys)
+	assert.ElementsMatch(t, apiKeys2,
+		slices.Concat(apiKeys, []model.APIKey{expected}))
 
 	// Create a new client using the API key.
 	apiKeyClient := client.NewClient(self.cfg.BaseURL, apiKey.Token)
@@ -339,9 +347,9 @@ func (self *TestSuite) TestAPIKeysEndpoint(t *testing.T) {
 	require.NoError(t, err)
 
 	// Verify the API key is deleted.
-	apiKeys, err = self.client.APIKeys()
-	require.NoError(t, err)
-	assert.Empty(t, apiKeys, "Expected no API keys after deletion")
+	apiKeys2 = R(t).NoError2(self.client.APIKeys())
+	assert.Equal(t, apiKeys, apiKeys2,
+		"Expected original API keys after deletion")
 
 	// Try to delete the API key again, it should return an error.
 	err = self.client.DeleteAPIKey(apiKey.ID)
