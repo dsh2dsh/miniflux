@@ -31,6 +31,7 @@ Rules:
 - `X-Auth-Token` is checked first. When the header is present and the key is unknown, the request fails with `401`, even if valid Basic credentials are also sent.
 - Basic authentication is used only when `X-Auth-Token` is absent or empty.
 - Basic authentication is refused when local authentication is disabled with `DISABLE_LOCAL_AUTH`. API keys keep working.
+- Basic authentication is refused with `403` on requests other than `GET` and `HEAD` that carry an `Origin` header, which browsers add to every `POST`, `PUT` and `DELETE`. Browser-based clients must use an API key.
 - Each successful request updates the user's last login time. With an API key, it also updates the key's `last_used_at`.
 
 On failure, the server returns `401` with:
@@ -79,6 +80,7 @@ An `OPTIONS` request to any `/v1/` path returns `204` with `Access-Control-Max-A
 - `401`: missing or invalid credentials
 - `403`: the endpoint requires an administrator
 - `404`: the resource does not exist or belongs to another user
+- `415`: a JSON body sent without `Content-Type: application/json`
 - `500`: server-side failure, including errors while fetching a remote feed or web page
 
 ### Error body
@@ -100,6 +102,7 @@ Two errors come from the Go router instead and are plain text:
 
 ### Requests
 
+- Requests with a JSON body must send `Content-Type: application/json`. Other types, or no type, get `415`. `POST /v1/import` takes the OPML document with any content type.
 - JSON bodies are decoded leniently: unknown fields are ignored.
 - Request bodies are limited by `HTTP_SERVER_MAX_BODY_SIZE` (15 MiB by default).
 - IDs in paths must be positive integers. Other values return `400`, for example `invalid feed ID`. The only exception is `GET /v1/users/{username}`.
