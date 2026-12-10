@@ -72,6 +72,10 @@ func (h *handler) updateUser(w http.ResponseWriter, r *http.Request,
 		}
 	}
 
+	if m.Username != nil && *m.Username == user.Username {
+		m.Username = nil
+	}
+
 	lerr := validator.ValidateUserModification(ctx, h.store, user.ID, m)
 	if lerr != nil {
 		return nil, response.WrapBadRequest(lerr)

@@ -42,6 +42,12 @@ func ValidateUserModification(ctx context.Context, store *storage.Storage,
 	userID int64, r *model.UserModificationRequest,
 ) locale.Error {
 	if r.Username != nil {
+		// The auth proxy finds the account by username, so a rename would let a
+		// user take another person's identity.
+		if config.AuthProxyHeader() != "" {
+			return locale.NewLocalizedError("error.auth_proxy_username_change")
+		}
+
 		if *r.Username == "" {
 			return locale.NewLocalizedError("error.user_mandatory_fields")
 		}

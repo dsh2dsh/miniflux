@@ -5,6 +5,7 @@ package form
 
 import (
 	"net/http"
+	"strings"
 
 	"miniflux.app/v2/internal/locale"
 	"miniflux.app/v2/internal/model"
@@ -65,7 +66,7 @@ func (u UserForm) Merge(user *model.User) *model.User {
 // NewUserForm returns a new UserForm.
 func NewUserForm(r *http.Request) *UserForm {
 	return &UserForm{
-		Username:     r.FormValue("username"),
+		Username:     strings.TrimSpace(r.FormValue("username")),
 		Password:     r.FormValue("password"),
 		Confirmation: r.FormValue("confirmation"),
 		IsAdmin:      r.FormValue("is_admin") == "1",

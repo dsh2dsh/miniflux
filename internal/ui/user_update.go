@@ -54,16 +54,18 @@ func (h *handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userMod := model.UserModificationRequest{
-		Username: model.OptionalString(userForm.Username),
-	}
+	if userForm.Username != user.Username {
+		userMod := model.UserModificationRequest{
+			Username: &userForm.Username,
+		}
 
-	lerr := validator.ValidateUserModification(
-		r.Context(), h.store, user.ID, &userMod)
-	if lerr != nil {
-		v.Set("errorMessage", lerr.Translate(v.User().Language))
-		response.HTML(w, r, v.Render("edit_user"))
-		return
+		lerr := validator.ValidateUserModification(
+			r.Context(), h.store, user.ID, &userMod)
+		if lerr != nil {
+			v.Set("errorMessage", lerr.Translate(v.User().Language))
+			response.HTML(w, r, v.Render("edit_user"))
+			return
+		}
 	}
 
 	userForm.Merge(user)

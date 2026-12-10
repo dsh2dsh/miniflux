@@ -20,9 +20,9 @@ import (
 
 func (h *handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 	f := form.NewSettingsForm(r)
+	user := request.User(r)
 
 	modifyRequest := model.UserModificationRequest{
-		Username:               model.OptionalString(f.Username),
 		Password:               model.OptionalString(f.Password),
 		Theme:                  model.OptionalString(f.Theme),
 		Language:               model.OptionalString(f.Language),
@@ -42,6 +42,10 @@ func (h *handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 		ExternalFontHosts:      model.OptionalString(f.ExternalFontHosts),
 	}
 
+	if f.Username != user.Username {
+		modifyRequest.Username = &f.Username
+	}
+
 	if lerr := f.Validate(); lerr != nil {
 		h.showUpdateSettingsError(w, r, func(v *View) {
 			v.Set("form", f).
@@ -52,8 +56,7 @@ func (h *handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
-	userID := request.UserID(r)
-	lerr := validator.ValidateUserModification(ctx, h.store, userID,
+	lerr := validator.ValidateUserModification(ctx, h.store, user.ID,
 		&modifyRequest)
 	if lerr != nil {
 		h.showUpdateSettingsError(w, r, func(v *View) {
@@ -64,7 +67,6 @@ func (h *handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user := request.User(r)
 	if f.Password != "" {
 		err := h.store.CheckPassword(ctx, user.Username, f.CurrentPassword)
 		if err != nil {

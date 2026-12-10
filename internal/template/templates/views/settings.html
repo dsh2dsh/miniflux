@@ -119,7 +119,14 @@
         <legend>{{ t "form.prefs.fieldset.authentication_settings" }}</legend>
 
         <label for="form-username">{{ t "form.user.label.username" }}</label>
-        <input type="text" name="username" id="form-username" value="{{ .form.Username }}" autocomplete="username" required>
+        <input
+          type="text"
+          name="username"
+          id="form-username"
+          value="{{ .form.Username }}"
+          autocomplete="username"
+          {{ if hasAuthProxy }}readonly{{ end }}
+          required>
 
         <label for="form-current-password">{{ t "form.user.label.current_password" }}</label>
         <input type="password" name="current_password" id="form-current-password" autocomplete="current-password">
