@@ -297,6 +297,15 @@ func (self *TestSuite) TestUpdateUserEndpoint(t *testing.T) {
 	}
 }
 
+func (self *TestSuite) TestUpdateUser_isAdmin(t *testing.T) {
+	user := R(t).NoError2(self.admin.UpdateUser(self.user.ID,
+		&model.UserModificationRequest{IsAdmin: new(true)}))
+	assert.True(t, user.IsAdmin, "Expected IsAdmin true")
+
+	user = R(t).NoError2(self.admin.UserByID(self.user.ID))
+	assert.True(t, user.IsAdmin, "Expected db is_admin true")
+}
+
 func (self *TestSuite) TestRegularUsersCannotUpdateOtherUsers(t *testing.T) {
 	adminUser := R(t).NoError2(self.admin.Me())
 	userUpdateRequest := model.UserModificationRequest{
