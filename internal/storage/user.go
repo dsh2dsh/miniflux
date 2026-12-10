@@ -151,7 +151,7 @@ RETURNING
 	return user, nil
 }
 
-// UpdateUser updates a user.
+// UpdateUser updates a user, except the admin flag (see SetUserAdmin).
 func (self *Storage) UpdateUser(ctx context.Context, user *model.User) error {
 	user.ExternalFontHosts = strings.TrimSpace(user.ExternalFontHosts)
 
@@ -167,8 +167,7 @@ func (self *Storage) UpdateUser(ctx context.Context, user *model.User) error {
 	err := pgx.BeginFunc(ctx, self.db, func(tx pgx.Tx) error {
 		_, err := self.db.Exec(ctx, `
 UPDATE users SET
-  username = LOWER($1),
-  is_admin = $2,
+  username = LOWER($2),
   theme = $3,
   language = $4,
   timezone = $5,
@@ -195,9 +194,9 @@ UPDATE users SET
   block_filter_entry_rules = $26,
   keep_filter_entry_rules = $27,
   extra = $28
-WHERE id = $29`,
+WHERE id = $1`,
+			user.ID,
 			user.Username,
-			user.IsAdmin,
 			user.Theme,
 			user.Language,
 			user.Timezone,
@@ -223,8 +222,7 @@ WHERE id = $29`,
 			user.MediaPlaybackRate,
 			user.BlockFilterEntryRules,
 			user.KeepFilterEntryRules,
-			&user.Extra,
-			user.ID)
+			&user.Extra)
 		if err != nil {
 			return fmt.Errorf(`update user: %w`, err)
 		}
@@ -702,4 +700,15 @@ func (self *Storage) UserByFeverToken(ctx context.Context, token string,
 ) (*model.User, error) {
 	query := userByFieldQuery(`extra->'integration'->>'fever_token'`)
 	return self.fetchUser(ctx, query, token)
+}
+
+// SetUserAdmin sets the admin flag of the given user.
+func (self *Storage) SetUserAdmin(ctx context.Context, userID int64, admin bool,
+) error {
+	_, err := self.db.Exec(ctx,
+		`UPDATE users SET is_admin = $2 WHERE id = $1`, userID, admin)
+	if err != nil {
+		return fmt.Errorf(`store: unable to update admin flag: %w`, err)
+	}
+	return nil
 }

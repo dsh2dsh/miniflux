@@ -68,8 +68,21 @@ func (h *handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	adminChanged := user.IsAdmin != userForm.IsAdmin
 	userForm.Merge(user)
-	if err = h.store.UpdateUser(r.Context(), user); err != nil {
+
+	ctx := r.Context()
+	if err = h.store.UpdateUser(ctx, user); err != nil {
+		response.ServerError(w, r, err)
+		return
+	}
+
+	if !adminChanged {
+		h.redirect(w, r, "users")
+		return
+	}
+
+	if err := h.store.SetUserAdmin(ctx, user.ID, user.IsAdmin); err != nil {
 		response.ServerError(w, r, err)
 		return
 	}

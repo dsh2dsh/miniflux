@@ -183,7 +183,7 @@ func (h *handler) oauth2Callback(w http.ResponseWriter, r *http.Request) {
 
 	if adminRoleMappingEnabled && user.IsAdmin != isAdmin {
 		user.IsAdmin = isAdmin
-		if err := h.store.UpdateUser(ctx, user); err != nil {
+		if err := h.store.SetUserAdmin(ctx, user.ID, isAdmin); err != nil {
 			response.ServerError(w, r, err)
 			return
 		}

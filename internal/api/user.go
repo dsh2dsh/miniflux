@@ -88,6 +88,14 @@ func (h *handler) updateUser(w http.ResponseWriter, r *http.Request,
 	if err = h.store.UpdateUser(ctx, user); err != nil {
 		return nil, err
 	}
+
+	// Write the admin flag only when the request sets it, so other updates cannot
+	// revert a role change.
+	if m.IsAdmin != nil {
+		if err := h.store.SetUserAdmin(ctx, user.ID, *m.IsAdmin); err != nil {
+			return nil, err
+		}
+	}
 	return user, nil
 }
 
