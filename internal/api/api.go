@@ -29,8 +29,7 @@ type handler struct {
 func Serve(m *mux.ServeMux, store *storage.Storage, pool *worker.Pool,
 	t *template.Engine,
 ) {
-	m = m.PrefixGroup(PathPrefix)
-	m.Use(
+	m = m.PrefixGroup(PathPrefix).Use(
 		middleware.CrossOriginProtection(),
 		WithKeyAuth(store),
 		CORS,
@@ -44,83 +43,93 @@ func Serve(m *mux.ServeMux, store *storage.Storage, pool *worker.Pool,
 		templates: t,
 	}
 
-	m.HandleFunc("POST /users", response.CreatedJSON(handler.createUser)).
-		HandleFunc("GET /users", response.JSON(handler.users)).
-		HandleFunc("GET /users/{userID}", response.JSON(handler.userByID)).
-		HandleFunc("PUT /users/{userID}",
-			response.CreatedJSON(handler.updateUser)).
-		HandleFunc("POST /users/{userID}/api-keys",
-			response.CreatedJSON(handler.createUserAPIKey)).
-		HandleFunc("DELETE /users/{userID}",
-			response.NoContentJSON(handler.removeUser)).
-		HandleFunc("/users/{userID}/mark-all-as-read",
-			response.NoContentJSON(handler.markUserAsRead)).
-		HandleFunc("/me", response.JSON(handler.currentUser)).
-		HandleFunc("POST /categories",
-			response.CreatedJSON(handler.createCategory)).
-		HandleFunc("GET /categories", response.JSON(handler.getCategories)).
-		HandleFunc("PUT /categories/{categoryID}",
-			response.CreatedJSON(handler.updateCategory)).
-		HandleFunc("DELETE /categories/{categoryID}",
-			response.NoContentJSON(handler.removeCategory)).
-		HandleFunc("/categories/{categoryID}/mark-all-as-read",
-			response.NoContentJSON(handler.markCategoryAsRead)).
-		HandleFunc("/categories/{categoryID}/feeds",
-			response.JSON(handler.getCategoryFeeds)).
-		HandleFunc("/categories/{categoryID}/refresh",
-			response.NoContentJSON(handler.refreshCategory)).
-		HandleFunc("/categories/{categoryID}/entries",
-			response.JSON(handler.getCategoryEntries)).
-		HandleFunc("/categories/{categoryID}/entries/{entryID}",
-			response.JSON(handler.getCategoryEntry)).
-		HandleFunc("/discover", response.JSON(handler.discoverSubscriptions)).
-		HandleFunc("POST /feeds", response.CreatedJSON(handler.createFeed)).
-		HandleFunc("GET /feeds", response.JSON(handler.getFeeds)).
-		HandleFunc("GET /feeds/counters", response.JSON(handler.fetchCounters)).
-		HandleFunc("PUT /feeds/refresh",
-			response.NoContentJSON(handler.refreshAllFeeds)).
-		HandleFunc("/feeds/{feedID}/refresh",
-			response.NoContentJSON(handler.refreshFeed)).
-		HandleFunc("GET /feeds/{feedID}", response.JSON(handler.getFeed)).
-		HandleFunc("PUT /feeds/{feedID}",
-			response.CreatedJSON(handler.updateFeed)).
-		HandleFunc("DELETE /feeds/{feedID}",
-			response.NoContentJSON(handler.removeFeed)).
-		HandleFunc("/feeds/{feedID}/icon",
-			response.JSON(handler.getIconByFeedID)).
-		HandleFunc("/feeds/{feedID}/mark-all-as-read",
-			response.NoContentJSON(handler.markFeedAsRead)).
-		HandleFunc("/export", handler.exportFeeds).
-		HandleFunc("/import", response.CreatedJSON(handler.importFeeds)).
-		HandleFunc("POST /import/entries",
-			response.CreatedJSON(handler.importEntries)).
-		HandleFunc("/feeds/{feedID}/entries",
-			response.JSON(handler.getFeedEntries)).
-		HandleFunc("/feeds/{feedID}/entries/{entryID}",
-			response.JSON(handler.getFeedEntry)).
-		HandleFunc("GET /entries", response.JSON(handler.getEntries)).
-		HandleFunc("PUT /entries", response.NoContentJSON(handler.setEntryStatus)).
-		HandleFunc("GET /entries/ids", response.JSON(handler.getEntryIDs)).
-		HandleFunc("GET /entries/{entryID}", response.JSON(handler.getEntry)).
-		HandleFunc("PUT /entries/{entryID}",
-			response.CreatedJSON(handler.updateEntry)).
-		HandleFunc("/entries/{entryID}/bookmark",
-			response.NoContentJSON(handler.toggleBookmark)).
-		HandleFunc("/entries/{entryID}/save",
-			response.AcceptedJSON(handler.saveEntry)).
-		HandleFunc("/entries/{entryID}/fetch-content",
-			response.JSON(handler.fetchContent)).
-		HandleFunc("PUT /entries/{entryID}/enclosure/{at}",
-			response.NoContentJSON(handler.updateEnclosureAt)).
-		HandleFunc("/flush-history", response.AcceptedJSON(handler.flushHistory)).
-		HandleFunc("/icons/{iconID}", response.JSON(handler.getIconByIconID)).
-		HandleFunc("/integrations/status",
-			response.JSON(handler.getIntegrationsStatus)).
-		HandleFunc("/version", response.JSON(handler.versionHandler)).
-		HandleFunc("POST /api-keys", response.CreatedJSON(handler.createAPIKey)).
-		HandleFunc("GET /api-keys", response.JSON(handler.getAPIKeys)).
-		HandleFunc("/api-keys/{apiKeyID}",
-			response.NoContentJSON(handler.deleteAPIKey))
+	m.HandleFunc("GET /users", response.JSON(handler.users))
+	m.HandleFunc("GET /users/{userID}", response.JSON(handler.userByID))
+	m.HandleFunc("DELETE /users/{userID}", response.NoContentJSON(
+		handler.removeUser))
+	m.HandleFunc("/users/{userID}/mark-all-as-read", response.NoContentJSON(
+		handler.markUserAsRead))
+	m.HandleFunc("/me", response.JSON(handler.currentUser))
+
+	m.HandleFunc("GET /categories", response.JSON(handler.getCategories))
+	m.HandleFunc("DELETE /categories/{categoryID}", response.NoContentJSON(
+		handler.removeCategory))
+	m.HandleFunc("/categories/{categoryID}/mark-all-as-read",
+		response.NoContentJSON(handler.markCategoryAsRead))
+	m.HandleFunc("/categories/{categoryID}/feeds", response.JSON(
+		handler.getCategoryFeeds))
+	m.HandleFunc("/categories/{categoryID}/refresh", response.NoContentJSON(
+		handler.refreshCategory))
+	m.HandleFunc("/categories/{categoryID}/entries", response.JSON(
+		handler.getCategoryEntries))
+	m.HandleFunc("/categories/{categoryID}/entries/{entryID}", response.JSON(
+		handler.getCategoryEntry))
+
+	m.HandleFunc("GET /feeds", response.JSON(handler.getFeeds))
+	m.HandleFunc("GET /feeds/counters", response.JSON(handler.fetchCounters))
+	m.HandleFunc("PUT /feeds/refresh", response.NoContentJSON(
+		handler.refreshAllFeeds))
+	m.HandleFunc("/feeds/{feedID}/refresh", response.NoContentJSON(
+		handler.refreshFeed))
+	m.HandleFunc("GET /feeds/{feedID}", response.JSON(handler.getFeed))
+	m.HandleFunc("DELETE /feeds/{feedID}", response.NoContentJSON(
+		handler.removeFeed))
+	m.HandleFunc("/feeds/{feedID}/icon", response.JSON(handler.getIconByFeedID))
+	m.HandleFunc("/feeds/{feedID}/mark-all-as-read", response.NoContentJSON(
+		handler.markFeedAsRead))
+	m.HandleFunc("/feeds/{feedID}/entries", response.JSON(handler.getFeedEntries))
+	m.HandleFunc("/feeds/{feedID}/entries/{entryID}", response.JSON(
+		handler.getFeedEntry))
+
+	m.HandleFunc("/export", handler.exportFeeds)
+	m.HandleFunc("/import", response.CreatedJSON(handler.importFeeds))
+
+	m.HandleFunc("GET /entries", response.JSON(handler.getEntries))
+	m.HandleFunc("GET /entries/ids", response.JSON(handler.getEntryIDs))
+	m.HandleFunc("GET /entries/{entryID}", response.JSON(handler.getEntry))
+	m.HandleFunc("/entries/{entryID}/bookmark", response.NoContentJSON(
+		handler.toggleBookmark))
+	m.HandleFunc("/entries/{entryID}/save", response.AcceptedJSON(
+		handler.saveEntry))
+	m.HandleFunc("/entries/{entryID}/fetch-content", response.JSON(
+		handler.fetchContent))
+
+	m.HandleFunc("/flush-history", response.AcceptedJSON(handler.flushHistory))
+	m.HandleFunc("/icons/{iconID}", response.JSON(handler.getIconByIconID))
+	m.HandleFunc("/integrations/status", response.JSON(
+		handler.getIntegrationsStatus))
+	m.HandleFunc("/version", response.JSON(handler.versionHandler))
+
+	m.HandleFunc("GET /api-keys", response.JSON(handler.getAPIKeys))
+	m.HandleFunc("/api-keys/{apiKeyID}", response.NoContentJSON(
+		handler.deleteAPIKey))
+
+	m = m.Group().Use(middleware.RequireContentType("application/json"))
+
+	m.HandleFunc("POST /users", response.CreatedJSON(handler.createUser))
+	m.HandleFunc("PUT /users/{userID}", response.CreatedJSON(handler.updateUser))
+	m.HandleFunc("POST /users/{userID}/api-keys", response.CreatedJSON(
+		handler.createUserAPIKey))
+
+	m.HandleFunc("POST /categories", response.CreatedJSON(handler.createCategory))
+	m.HandleFunc("PUT /categories/{categoryID}", response.CreatedJSON(
+		handler.updateCategory))
+
+	m.HandleFunc("/discover", response.JSON(handler.discoverSubscriptions))
+
+	m.HandleFunc("POST /feeds", response.CreatedJSON(handler.createFeed))
+	m.HandleFunc("PUT /feeds/{feedID}", response.CreatedJSON(handler.updateFeed))
+
+	m.HandleFunc("POST /import/entries", response.CreatedJSON(
+		handler.importEntries))
+
+	m.HandleFunc("PUT /entries", response.NoContentJSON(handler.setEntryStatus))
+	m.HandleFunc("PUT /entries/{entryID}", response.CreatedJSON(
+		handler.updateEntry))
+	m.HandleFunc("PUT /entries/{entryID}/enclosure/{at}", response.NoContentJSON(
+		handler.updateEnclosureAt))
+
+	m.HandleFunc("POST /api-keys", response.CreatedJSON(handler.createAPIKey))
 }
 
 func (h *handler) versionHandler(w http.ResponseWriter, r *http.Request,
