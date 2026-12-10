@@ -99,7 +99,9 @@ func (m *middleware) redirectToLogin(w http.ResponseWriter, r *http.Request) {
 	redirect := request.URI(r)
 	log.Debug("After login redirect to", slog.String("uri", redirect))
 
-	data := model.SessionData{Redirect: redirect}
+	data := *publicSession.Data
+	data.Redirect = redirect
+
 	if err := setSessionDataCookie(w, m.secureCookie, &data); err != nil {
 		log.Error("Unable to set login redirect", slog.Any("error", err))
 	}
