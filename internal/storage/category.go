@@ -21,10 +21,10 @@ var ErrLastCategory = errors.New(
 	"at least 1 category must remain after deletion")
 
 // AnotherCategoryExists checks if another category exists with the same title.
-func (s *Storage) AnotherCategoryExists(ctx context.Context, userID,
+func (self *Storage) AnotherCategoryExists(ctx context.Context, userID,
 	categoryID int64, title string,
 ) bool {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS (
   SELECT FROM categories
   WHERE user_id=$1 AND id != $2 AND lower(title)=lower($3) LIMIT 1)`,
@@ -43,10 +43,10 @@ SELECT EXISTS (
 }
 
 // CategoryTitleExists checks if the given category exists into the database.
-func (s *Storage) CategoryTitleExists(ctx context.Context, userID int64,
+func (self *Storage) CategoryTitleExists(ctx context.Context, userID int64,
 	title string,
 ) bool {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS (
   SELECT FROM categories
   WHERE user_id=$1 AND lower(title)=lower($2) LIMIT 1)`,
@@ -64,10 +64,10 @@ SELECT EXISTS (
 }
 
 // CategoryIDExists checks if the given category exists into the database.
-func (s *Storage) CategoryIDExists(ctx context.Context, userID,
+func (self *Storage) CategoryIDExists(ctx context.Context, userID,
 	categoryID int64,
 ) (bool, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS (SELECT FROM categories WHERE user_id=$1 AND id=$2)`,
 		userID, categoryID)
 
@@ -79,9 +79,9 @@ SELECT EXISTS (SELECT FROM categories WHERE user_id=$1 AND id=$2)`,
 }
 
 // Category returns a category from the database.
-func (s *Storage) Category(ctx context.Context, userID, categoryID int64,
+func (self *Storage) Category(ctx context.Context, userID, categoryID int64,
 ) (*model.Category, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT id, user_id, title, hide_globally, extra
   FROM categories
  WHERE user_id = $1 AND id = $2`,
@@ -98,9 +98,9 @@ SELECT id, user_id, title, hide_globally, extra
 }
 
 // FirstCategory returns the first category for the given user.
-func (s *Storage) FirstCategory(ctx context.Context, userID int64,
+func (self *Storage) FirstCategory(ctx context.Context, userID int64,
 ) (*model.Category, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT id, user_id, title, hide_globally, extra
   FROM categories
  WHERE user_id = $1
@@ -119,10 +119,10 @@ SELECT id, user_id, title, hide_globally, extra
 
 // CategoryByTitle finds a category by its case-insensitive title, preferring an
 // exact match.
-func (s *Storage) CategoryByTitle(ctx context.Context, userID int64,
+func (self *Storage) CategoryByTitle(ctx context.Context, userID int64,
 	title string,
 ) (*model.Category, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT id, user_id, title, hide_globally, extra
   FROM categories
  WHERE user_id = $1 AND lower(title) = lower($2)
@@ -140,9 +140,9 @@ SELECT id, user_id, title, hide_globally, extra
 }
 
 // Categories returns all categories that belongs to the given user.
-func (s *Storage) Categories(ctx context.Context, userID int64,
+func (self *Storage) Categories(ctx context.Context, userID int64,
 ) ([]model.Category, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT id, user_id, title, hide_globally, extra
   FROM categories
  WHERE user_id = $1 ORDER BY title ASC`,
@@ -157,7 +157,7 @@ SELECT id, user_id, title, hide_globally, extra
 }
 
 // CategoriesWithFeedCount returns all categories with the number of feeds.
-func (s *Storage) CategoriesWithFeedCount(ctx context.Context, user *model.User,
+func (self *Storage) CategoriesWithFeedCount(ctx context.Context, user *model.User,
 ) ([]model.Category, error) {
 	query := `
 SELECT c.id, c.user_id, c.title, c.hide_globally, c.extra,
@@ -184,7 +184,7 @@ WHERE c.user_id = $1`
 		query += ` ORDER BY COALESCE(uc.total_unread, 0) DESC, c.title ASC`
 	}
 
-	rows, _ := s.db.Query(ctx, query, user.ID, model.EntryStatusUnread)
+	rows, _ := self.db.Query(ctx, query, user.ID, model.EntryStatusUnread)
 	categories, err := pgx.CollectRows(rows,
 		pgx.RowToStructByName[model.Category])
 	if err != nil {
@@ -194,10 +194,10 @@ WHERE c.user_id = $1`
 }
 
 // CreateCategory creates a new category.
-func (s *Storage) CreateCategory(ctx context.Context, userID int64,
+func (self *Storage) CreateCategory(ctx context.Context, userID int64,
 	request *model.CategoryCreationRequest,
 ) (*model.Category, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 INSERT INTO categories (user_id, title, hide_globally)
                 VALUES ($1,      $2,    $3)
   RETURNING id, user_id, title, hide_globally`,
@@ -214,9 +214,9 @@ INSERT INTO categories (user_id, title, hide_globally)
 }
 
 // UpdateCategory updates an existing category.
-func (s *Storage) UpdateCategory(ctx context.Context, category *model.Category,
+func (self *Storage) UpdateCategory(ctx context.Context, category *model.Category,
 ) (bool, error) {
-	result, err := s.db.Exec(ctx, `
+	result, err := self.db.Exec(ctx, `
 UPDATE categories
    SET title = $3, hide_globally = $4, extra = $5
  WHERE id = $1 AND user_id = $2`,
@@ -229,9 +229,9 @@ UPDATE categories
 }
 
 // RemoveCategory deletes a category.
-func (s *Storage) RemoveCategory(ctx context.Context, userID, categoryID int64,
+func (self *Storage) RemoveCategory(ctx context.Context, userID, categoryID int64,
 ) (bool, error) {
-	result, err := s.db.Exec(ctx,
+	result, err := self.db.Exec(ctx,
 		`DELETE FROM categories WHERE id = $1 AND user_id = $2`,
 		categoryID, userID)
 	if err != nil {
@@ -243,10 +243,10 @@ func (s *Storage) RemoveCategory(ctx context.Context, userID, categoryID int64,
 // RemoveAndReplaceCategoriesByName deletes categories with the given titles and
 // reassigns affected feeds to the user's first remaining category. It returns
 // ErrLastCategory if the deletion would leave the user without any categories.
-func (s *Storage) RemoveAndReplaceCategoriesByName(ctx context.Context,
+func (self *Storage) RemoveAndReplaceCategoriesByName(ctx context.Context,
 	userid int64, titles []string,
 ) error {
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, self.db, func(tx pgx.Tx) error {
 		rows, _ := tx.Query(ctx, `
 SELECT count(*) FROM categories WHERE user_id = $1 AND title <> ALL($2)`,
 			userid, titles)

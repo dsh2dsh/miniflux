@@ -22,8 +22,8 @@ type BatchBuilder struct {
 	limit      int
 }
 
-func (s *Storage) NewBatchBuilder() *BatchBuilder {
-	return &BatchBuilder{db: s.db}
+func (self *Storage) NewBatchBuilder() *BatchBuilder {
+	return &BatchBuilder{db: self.db}
 }
 
 func (b *BatchBuilder) WithBatchSize(batchSize int) *BatchBuilder {

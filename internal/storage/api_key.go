@@ -14,10 +14,10 @@ import (
 )
 
 // APIKeyExists checks if an API Key with the same description exists.
-func (s *Storage) APIKeyExists(ctx context.Context, userID int64,
+func (self *Storage) APIKeyExists(ctx context.Context, userID int64,
 	description string,
 ) (bool, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS (
   SELECT FROM api_keys
   WHERE user_id=$1 AND lower(description)=lower($2) LIMIT 1)`,
@@ -31,10 +31,10 @@ SELECT EXISTS (
 }
 
 // SetAPIKeyUsedTimestamp updates the last used date of an API Key.
-func (s *Storage) SetAPIKeyUsedTimestamp(ctx context.Context, userID int64,
+func (self *Storage) SetAPIKeyUsedTimestamp(ctx context.Context, userID int64,
 	token string,
 ) error {
-	_, err := s.db.Exec(ctx,
+	_, err := self.db.Exec(ctx,
 		`UPDATE api_keys SET last_used_at=now() WHERE user_id=$1 and token=$2`,
 		userID, crypto.SHA256(token))
 	if err != nil {
@@ -45,10 +45,10 @@ func (s *Storage) SetAPIKeyUsedTimestamp(ctx context.Context, userID int64,
 }
 
 // APIKeys returns all API Keys that belongs to the given user.
-func (s *Storage) APIKeys(ctx context.Context, userID int64) ([]model.APIKey,
+func (self *Storage) APIKeys(ctx context.Context, userID int64) ([]model.APIKey,
 	error,
 ) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT id, user_id, description, last_used_at, created_at
   FROM api_keys
  WHERE user_id = $1
@@ -63,17 +63,17 @@ SELECT id, user_id, description, last_used_at, created_at
 }
 
 // CreateAPIKey inserts a new API key.
-func (s *Storage) CreateAPIKey(ctx context.Context, userID int64,
+func (self *Storage) CreateAPIKey(ctx context.Context, userID int64,
 	description string,
 ) (*model.APIKey, error) {
 	token := crypto.GenerateRandomStringHex(32)
-	return s.AddAPIKey(ctx, userID, token, description)
+	return self.AddAPIKey(ctx, userID, token, description)
 }
 
-func (s *Storage) AddAPIKey(ctx context.Context, userID int64, token,
+func (self *Storage) AddAPIKey(ctx context.Context, userID int64, token,
 	description string,
 ) (*model.APIKey, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 INSERT INTO api_keys (user_id, token, description)
               VALUES ($1,      $2,    $3)
 RETURNING id, user_id, token, description, last_used_at, created_at`,
@@ -90,9 +90,9 @@ RETURNING id, user_id, token, description, last_used_at, created_at`,
 }
 
 // DeleteAPIKey deletes an API Key.
-func (s *Storage) DeleteAPIKey(ctx context.Context, userID, keyID int64,
+func (self *Storage) DeleteAPIKey(ctx context.Context, userID, keyID int64,
 ) (bool, error) {
-	result, err := s.db.Exec(ctx,
+	result, err := self.db.Exec(ctx,
 		`DELETE FROM api_keys WHERE id = $1 AND user_id = $2`, keyID, userID)
 	if err != nil {
 		return false, fmt.Errorf("storage: unable to delete this API Key: %w", err)

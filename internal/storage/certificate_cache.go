@@ -15,8 +15,8 @@ import (
 
 // NewCertificateCache creates an cache instance that can be used with autocert.Cache.
 // It returns any errors that could happen while connecting to SQL.
-func (s *Storage) NewCertificateCache() *CertificateCache {
-	return &CertificateCache{db: s.db}
+func (self *Storage) NewCertificateCache() *CertificateCache {
+	return &CertificateCache{db: self.db}
 }
 
 // Making sure that we're adhering to the autocert.Cache interface.

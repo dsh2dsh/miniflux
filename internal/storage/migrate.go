@@ -11,8 +11,8 @@ import (
 	"miniflux.app/v2/internal/logging"
 )
 
-func (s *Storage) Migrate(ctx context.Context) error {
-	currentVersion, err := s.schemaVersion(ctx)
+func (self *Storage) Migrate(ctx context.Context) error {
+	currentVersion, err := self.schemaVersion(ctx)
 	if err != nil {
 		return err
 	}
@@ -24,10 +24,10 @@ func (s *Storage) Migrate(ctx context.Context) error {
 
 	if currentVersion == 0 {
 		log.Info("Create initial database schema")
-		if err := s.applyVersion(ctx, currentVersion); err != nil {
+		if err := self.applyVersion(ctx, currentVersion); err != nil {
 			return err
 		}
-		currentVersion, err = s.schemaVersion(ctx)
+		currentVersion, err = self.schemaVersion(ctx)
 		if err != nil {
 			return err
 		}
@@ -38,15 +38,15 @@ func (s *Storage) Migrate(ctx context.Context) error {
 	}
 
 	for i := currentVersion; i < schemaVersion; i++ {
-		if err := s.applyVersion(ctx, i); err != nil {
+		if err := self.applyVersion(ctx, i); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *Storage) schemaVersion(ctx context.Context) (int, error) {
-	rows, _ := s.db.Query(ctx, `
+func (self *Storage) schemaVersion(ctx context.Context) (int, error) {
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS (
   SELECT FROM pg_tables WHERE tablename = 'schema_version')`)
 
@@ -57,7 +57,7 @@ SELECT EXISTS (
 		return 0, nil
 	}
 
-	rows, _ = s.db.Query(ctx,
+	rows, _ = self.db.Query(ctx,
 		`SELECT CAST(version AS INTEGER) FROM schema_version`)
 	ver, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[int])
 	if err != nil {
@@ -66,9 +66,9 @@ SELECT EXISTS (
 	return ver, nil
 }
 
-func (s *Storage) applyVersion(ctx context.Context, v int) error {
+func (self *Storage) applyVersion(ctx context.Context, v int) error {
 	nextVersion := v + 1
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, self.db, func(tx pgx.Tx) error {
 		if err := migrations[v].Do(ctx, tx); err != nil {
 			return fmt.Errorf("exec migration: %w", err)
 		}
@@ -88,8 +88,8 @@ func (s *Storage) applyVersion(ctx context.Context, v int) error {
 }
 
 // IsSchemaUpToDate checks if the database schema is up to date.
-func (s *Storage) SchemaUpToDate(ctx context.Context) error {
-	currentVersion, err := s.schemaVersion(ctx)
+func (self *Storage) SchemaUpToDate(ctx context.Context) error {
+	currentVersion, err := self.schemaVersion(ctx)
 	if err != nil {
 		return err
 	}

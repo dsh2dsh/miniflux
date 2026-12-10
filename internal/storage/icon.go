@@ -18,8 +18,8 @@ import (
 
 // HasFeedIcon reports whether the specified feed already has an associated icon
 // record.
-func (s *Storage) HasFeedIcon(ctx context.Context, feedID int64) bool {
-	rows, _ := s.db.Query(ctx,
+func (self *Storage) HasFeedIcon(ctx context.Context, feedID int64) bool {
+	rows, _ := self.db.Query(ctx,
 		`SELECT EXISTS(SELECT FROM feed_icons WHERE feed_id = $1)`, feedID)
 
 	result, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[bool])
@@ -34,9 +34,9 @@ func (s *Storage) HasFeedIcon(ctx context.Context, feedID int64) bool {
 // IconByID fetches a single icon by its internal identifier, scoped to the
 // given user. It returns nil when the icon does not exist or is not associated
 // with any feed owned by the user.
-func (s *Storage) IconByID(ctx context.Context, userID, iconID int64,
+func (self *Storage) IconByID(ctx context.Context, userID, iconID int64,
 ) (*model.Icon, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT i.id, i.hash, i.mime_type, i.content
   FROM icons AS i, feed_icons AS fi, feeds AS f
  WHERE i.id = $1
@@ -57,9 +57,9 @@ SELECT i.id, i.hash, i.mime_type, i.content
 
 // IconByExternalID fetches an icon using its external identifier, returning nil
 // when no match exists.
-func (s *Storage) IconByExternalID(ctx context.Context, externalIconID string,
+func (self *Storage) IconByExternalID(ctx context.Context, externalIconID string,
 ) (*model.Icon, error) {
-	rows, _ := s.db.Query(ctx,
+	rows, _ := self.db.Query(ctx,
 		`SELECT id, hash, mime_type, content FROM icons WHERE hash = $1`,
 		externalIconID)
 
@@ -76,9 +76,9 @@ func (s *Storage) IconByExternalID(ctx context.Context, externalIconID string,
 
 // IconByFeedID returns the icon linked to the given feed for the specified
 // user, or nil if none is set.
-func (s *Storage) IconByFeedID(ctx context.Context, userID, feedID int64,
+func (self *Storage) IconByFeedID(ctx context.Context, userID, feedID int64,
 ) (*model.Icon, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT icons.id, icons.hash, icons.mime_type, icons.content
   FROM feeds, feed_icons, icons
  WHERE feeds.id = $1 AND feeds.user_id = $2
@@ -97,10 +97,10 @@ SELECT icons.id, icons.hash, icons.mime_type, icons.content
 
 // StoreFeedIcon creates or reuses an icon by hash and associates it with the
 // given feed atomically.
-func (s *Storage) StoreFeedIcon(ctx context.Context, feedID int64,
+func (self *Storage) StoreFeedIcon(ctx context.Context, feedID int64,
 	icon *model.Icon,
 ) error {
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, self.db, func(tx pgx.Tx) error {
 		rows, _ := tx.Query(ctx, `
 INSERT INTO icons (hash, mime_type, content)
            VALUES ($1,   $2,        $3)
@@ -140,9 +140,9 @@ func normalizeMimeType(mimeType string) string {
 
 // Icons lists all icons currently associated with any feed owned by the given
 // user.
-func (s *Storage) Icons(ctx context.Context, userID int64,
+func (self *Storage) Icons(ctx context.Context, userID int64,
 ) ([]*model.Icon, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT icons.id, icons.hash, icons.mime_type, icons.content
   FROM feeds, feed_icons, icons
  WHERE feeds.user_id = $1
@@ -158,8 +158,8 @@ SELECT icons.id, icons.hash, icons.mime_type, icons.content
 	return icons, nil
 }
 
-func (s *Storage) DeleteLostIcons(ctx context.Context) (int64, error) {
-	result, err := s.db.Exec(ctx, `
+func (self *Storage) DeleteLostIcons(ctx context.Context) (int64, error) {
+	result, err := self.db.Exec(ctx, `
 WITH lost_icons AS (
   SELECT i.id
     FROM icons i LEFT JOIN feed_icons fi ON (fi.icon_id = i.id)

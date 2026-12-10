@@ -17,7 +17,7 @@ import (
 	"miniflux.app/v2/internal/model"
 )
 
-func (s *Storage) CreateAppSessionForUser(ctx context.Context, user *model.User,
+func (self *Storage) CreateAppSessionForUser(ctx context.Context, user *model.User,
 	userAgent, ip string,
 ) (*model.Session, error) {
 	session := &model.Session{
@@ -30,12 +30,12 @@ func (s *Storage) CreateAppSessionForUser(ctx context.Context, user *model.User,
 			IP:        ip,
 		},
 	}
-	return s.createAppSession(ctx, session)
+	return self.createAppSession(ctx, session)
 }
 
-func (s *Storage) createAppSession(ctx context.Context, sess *model.Session,
+func (self *Storage) createAppSession(ctx context.Context, sess *model.Session,
 ) (*model.Session, error) {
-	err := s.db.QueryRow(ctx, `
+	err := self.db.QueryRow(ctx, `
 INSERT INTO sessions (id, user_id, data)
               VALUES ($1, $2,      $3)
 RETURNING created_at, updated_at`,
@@ -46,9 +46,9 @@ RETURNING created_at, updated_at`,
 	return sess, nil
 }
 
-func (s *Storage) UpdateAppSession(ctx context.Context, m *model.Session,
+func (self *Storage) UpdateAppSession(ctx context.Context, m *model.Session,
 ) error {
-	err := s.db.QueryRow(ctx, `
+	err := self.db.QueryRow(ctx, `
 UPDATE sessions
    SET updated_at = now(), data = $2
  WHERE id = $1
@@ -59,9 +59,9 @@ RETURNING updated_at`, m.ID, m.Data).Scan(&m.UpdatedAt)
 	return nil
 }
 
-func (s *Storage) RefreshAppSession(ctx context.Context, m *model.Session,
+func (self *Storage) RefreshAppSession(ctx context.Context, m *model.Session,
 ) error {
-	err := s.db.QueryRow(ctx, `
+	err := self.db.QueryRow(ctx, `
 UPDATE sessions
    SET updated_at = now()
  WHERE id = $1 RETURNING updated_at`, m.ID).Scan(&m.UpdatedAt)
@@ -72,8 +72,8 @@ UPDATE sessions
 }
 
 // FlushAllSessions removes all sessions from the database.
-func (s *Storage) FlushAllSessions(ctx context.Context) error {
-	_, err := s.db.Exec(ctx, `DELETE FROM sessions`)
+func (self *Storage) FlushAllSessions(ctx context.Context) error {
+	_, err := self.db.Exec(ctx, `DELETE FROM sessions`)
 	if err != nil {
 		return fmt.Errorf("storage: failed flush sessions: %w", err)
 	}
@@ -81,7 +81,7 @@ func (s *Storage) FlushAllSessions(ctx context.Context) error {
 }
 
 // CleanOldSessions removes sessions older than specified days or inactiveDays.
-func (s *Storage) CleanOldSessions(ctx context.Context, days, inactiveDays int,
+func (self *Storage) CleanOldSessions(ctx context.Context, days, inactiveDays int,
 ) int64 {
 	var sql string
 	var args []any
@@ -100,7 +100,7 @@ DELETE FROM sessions
 		args = []any{strconv.FormatInt(int64(inactiveDays), 10) + " days"}
 	}
 
-	result, err := s.db.Exec(ctx, sql, args...)
+	result, err := self.db.Exec(ctx, sql, args...)
 	if err != nil {
 		logging.FromContext(ctx).Error(
 			"storage: unable clean old sessions", slog.Any("error", err))
@@ -109,8 +109,8 @@ DELETE FROM sessions
 	return result.RowsAffected()
 }
 
-func (s *Storage) RemoveAppSessionByID(ctx context.Context, id string) error {
-	result, err := s.db.Exec(ctx, `DELETE FROM sessions WHERE id=$1`, id)
+func (self *Storage) RemoveAppSessionByID(ctx context.Context, id string) error {
+	result, err := self.db.Exec(ctx, `DELETE FROM sessions WHERE id=$1`, id)
 	if err != nil {
 		return fmt.Errorf("storage: unable to remove this app session: %w", err)
 	}
@@ -122,9 +122,9 @@ func (s *Storage) RemoveAppSessionByID(ctx context.Context, id string) error {
 }
 
 // UserSessions returns the list of sessions for the given user.
-func (s *Storage) UserSessions(ctx context.Context, userID int64,
+func (self *Storage) UserSessions(ctx context.Context, userID int64,
 ) (model.Sessions, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT id, user_id, data, created_at, updated_at
   FROM sessions
  WHERE user_id = $1 ORDER BY updated_at DESC, created_at DESC`, userID)

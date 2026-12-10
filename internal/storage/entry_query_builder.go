@@ -25,9 +25,9 @@ const (
 )
 
 // NewEntryQueryBuilder returns a new EntryQueryBuilder.
-func (s *Storage) NewEntryQueryBuilder(userID int64) *EntryQueryBuilder {
+func (self *Storage) NewEntryQueryBuilder(userID int64) *EntryQueryBuilder {
 	return &EntryQueryBuilder{
-		db:         s.db,
+		db:         self.db,
 		args:       []any{userID},
 		conditions: []string{"e.user_id = $1"},
 		limit:      maxEntriesLimit,

@@ -10,10 +10,10 @@ import (
 	"miniflux.app/v2/internal/model"
 )
 
-func (s *Storage) UpdateEnclosureAt(ctx context.Context, userID, entryID int64,
+func (self *Storage) UpdateEnclosureAt(ctx context.Context, userID, entryID int64,
 	enclosure *model.Enclosure, at int,
 ) (bool, error) {
-	result, err := s.db.Exec(ctx, `
+	result, err := self.db.Exec(ctx, `
 UPDATE entries
    SET extra['enclosures'][$1::int]['media_progression'] = $2
 WHERE id = $3 AND user_id = $4 AND

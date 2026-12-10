@@ -36,9 +36,9 @@ func (l byStateAndName) Less(i, j int) bool {
 }
 
 // FeedExists checks if the given feed exists.
-func (s *Storage) FeedExists(ctx context.Context, userID, feedID int64,
+func (self *Storage) FeedExists(ctx context.Context, userID, feedID int64,
 ) (bool, error) {
-	rows, _ := s.db.Query(ctx,
+	rows, _ := self.db.Query(ctx,
 		`SELECT EXISTS(SELECT FROM feeds WHERE user_id=$1 AND id=$2)`,
 		userID, feedID)
 
@@ -51,10 +51,10 @@ func (s *Storage) FeedExists(ctx context.Context, userID, feedID int64,
 
 // CategoryFeedExists returns true if the given feed exists that belongs to the
 // given category.
-func (s *Storage) CategoryFeedExists(ctx context.Context, userID, categoryID,
+func (self *Storage) CategoryFeedExists(ctx context.Context, userID, categoryID,
 	feedID int64,
 ) (bool, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS(
   SELECT FROM feeds WHERE user_id=$1 AND category_id=$2 AND id=$3)`,
 		userID, categoryID, feedID)
@@ -67,10 +67,10 @@ SELECT EXISTS(
 }
 
 // FeedURLExists checks if feed URL already exists.
-func (s *Storage) FeedURLExists(ctx context.Context, userID int64,
+func (self *Storage) FeedURLExists(ctx context.Context, userID int64,
 	feedURL string,
 ) bool {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS(
   SELECT FROM feeds WHERE user_id=$1 AND feed_url=$2)`,
 		userID, feedURL)
@@ -87,10 +87,10 @@ SELECT EXISTS(
 }
 
 // AnotherFeedURLExists checks if the user a duplicated feed.
-func (s *Storage) AnotherFeedURLExists(ctx context.Context,
+func (self *Storage) AnotherFeedURLExists(ctx context.Context,
 	userID, feedID int64, feedURL string,
 ) bool {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS(
   SELECT FROM feeds WHERE id <> $1 AND user_id=$2 AND feed_url=$3)`,
 		feedID, userID, feedURL)
@@ -109,8 +109,8 @@ SELECT EXISTS(
 }
 
 // CountAllFeeds returns the number of feeds in the database.
-func (s *Storage) CountAllFeeds(ctx context.Context) (map[string]int64, error) {
-	rows, _ := s.db.Query(ctx,
+func (self *Storage) CountAllFeeds(ctx context.Context) (map[string]int64, error) {
+	rows, _ := self.db.Query(ctx,
 		`SELECT disabled, count(*) FROM feeds GROUP BY disabled`)
 
 	results := map[string]int64{"enabled": 0, "disabled": 0, "total": 0}
@@ -134,10 +134,10 @@ func (s *Storage) CountAllFeeds(ctx context.Context) (map[string]int64, error) {
 
 // CountUserFeedsWithErrors returns the number of feeds with parsing errors that
 // belong to the given user.
-func (s *Storage) CountUserFeedsWithErrors(ctx context.Context, userID int64,
+func (self *Storage) CountUserFeedsWithErrors(ctx context.Context, userID int64,
 ) int {
 	limit := max(1, config.PollingErrorLimit())
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT count(*) FROM feeds WHERE user_id=$1 AND parsing_error_count >= $2`,
 		userID, limit)
 
@@ -152,9 +152,9 @@ SELECT count(*) FROM feeds WHERE user_id=$1 AND parsing_error_count >= $2`,
 }
 
 // CountAllFeedsWithErrors returns the number of feeds with parsing errors.
-func (s *Storage) CountAllFeedsWithErrors(ctx context.Context) (int, error) {
+func (self *Storage) CountAllFeedsWithErrors(ctx context.Context) (int, error) {
 	limit := max(1, config.PollingErrorLimit())
-	rows, _ := s.db.Query(ctx,
+	rows, _ := self.db.Query(ctx,
 		`SELECT count(*) FROM feeds WHERE parsing_error_count >= $1`, limit)
 
 	count, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[int])
@@ -165,9 +165,9 @@ func (s *Storage) CountAllFeedsWithErrors(ctx context.Context) (int, error) {
 }
 
 // Feeds returns all feeds that belongs to the given user.
-func (s *Storage) Feeds(ctx context.Context, userID int64,
+func (self *Storage) Feeds(ctx context.Context, userID int64,
 ) (model.Feeds, error) {
-	builder := s.NewFeedQueryBuilder(userID).
+	builder := self.NewFeedQueryBuilder(userID).
 		WithSorting(model.DefaultFeedSorting, model.DefaultFeedSortingDirection)
 	return builder.GetFeeds(ctx)
 }
@@ -184,28 +184,28 @@ func getFeedsSorted(ctx context.Context, builder *FeedQueryBuilder,
 
 // FeedsWithCounters returns all feeds of the given user with counters of read
 // and unread entries.
-func (s *Storage) FeedsWithCounters(ctx context.Context, userID int64,
+func (self *Storage) FeedsWithCounters(ctx context.Context, userID int64,
 ) (model.Feeds, error) {
-	builder := s.NewFeedQueryBuilder(userID).
+	builder := self.NewFeedQueryBuilder(userID).
 		WithCounters().
 		WithSorting(model.DefaultFeedSorting, model.DefaultFeedSortingDirection)
 	return getFeedsSorted(ctx, builder)
 }
 
 // FetchCounters returns read and unread count.
-func (s *Storage) FetchCounters(ctx context.Context, userID int64,
+func (self *Storage) FetchCounters(ctx context.Context, userID int64,
 ) (model.FeedCounters, error) {
-	builder := s.NewFeedQueryBuilder(userID).WithCounters()
+	builder := self.NewFeedQueryBuilder(userID).WithCounters()
 	reads, unreads, err := builder.fetchFeedCounter(ctx)
 	return model.FeedCounters{ReadCounters: reads, UnreadCounters: unreads}, err
 }
 
 // FeedsByCategoryWithCounters returns all feeds of the given user/category with
 // counters of read and unread entries.
-func (s *Storage) FeedsByCategoryWithCounters(ctx context.Context,
+func (self *Storage) FeedsByCategoryWithCounters(ctx context.Context,
 	userID, categoryID int64,
 ) (model.Feeds, error) {
-	builder := s.NewFeedQueryBuilder(userID).
+	builder := self.NewFeedQueryBuilder(userID).
 		WithCategoryID(categoryID).
 		WithCounters().
 		WithSorting(model.DefaultFeedSorting, model.DefaultFeedSortingDirection)
@@ -213,9 +213,9 @@ func (s *Storage) FeedsByCategoryWithCounters(ctx context.Context,
 }
 
 // FeedByID returns a feed by the ID.
-func (s *Storage) FeedByID(ctx context.Context, userID, feedID int64,
+func (self *Storage) FeedByID(ctx context.Context, userID, feedID int64,
 ) (*model.Feed, error) {
-	feed, err := s.NewFeedQueryBuilder(userID).GetFeedByID(ctx, feedID)
+	feed, err := self.NewFeedQueryBuilder(userID).GetFeedByID(ctx, feedID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	} else if err != nil {
@@ -225,8 +225,8 @@ func (s *Storage) FeedByID(ctx context.Context, userID, feedID int64,
 }
 
 // CreateFeed creates a new feed.
-func (s *Storage) CreateFeed(ctx context.Context, feed *model.Feed) error {
-	if err := s.createFeed(ctx, feed); err != nil {
+func (self *Storage) CreateFeed(ctx context.Context, feed *model.Feed) error {
+	if err := self.createFeed(ctx, feed); err != nil {
 		return err
 	} else if len(feed.Entries) == 0 {
 		return nil
@@ -234,8 +234,8 @@ func (s *Storage) CreateFeed(ctx context.Context, feed *model.Feed) error {
 
 	feed.Entries.RefreshFeed(feed.UserID, feed.ID)
 
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		return s.createEntries(ctx, tx, feed.Entries)
+	err := pgx.BeginFunc(ctx, self.db, func(tx pgx.Tx) error {
+		return self.createEntries(ctx, tx, feed.Entries)
 	})
 	if err != nil {
 		return fmt.Errorf("unable to create entries(%v, feed #%d): %w",
@@ -244,8 +244,8 @@ func (s *Storage) CreateFeed(ctx context.Context, feed *model.Feed) error {
 	return nil
 }
 
-func (s *Storage) createFeed(ctx context.Context, feed *model.Feed) error {
-	err := s.db.QueryRow(ctx, `
+func (self *Storage) createFeed(ctx context.Context, feed *model.Feed) error {
+	err := self.db.QueryRow(ctx, `
 INSERT INTO feeds (
   feed_url,
   site_url,
@@ -313,8 +313,8 @@ RETURNING id`,
 }
 
 // UpdateFeed updates an existing feed.
-func (s *Storage) UpdateFeed(ctx context.Context, feed *model.Feed) error {
-	_, err := s.db.Exec(ctx, `
+func (self *Storage) UpdateFeed(ctx context.Context, feed *model.Feed) error {
+	_, err := self.db.Exec(ctx, `
 UPDATE feeds
 SET
 	feed_url = $1,
@@ -384,9 +384,9 @@ WHERE id = $30 AND user_id = $31`,
 	return nil
 }
 
-func (s *Storage) UpdateFeedRuntime(ctx context.Context, feed *model.Feed,
+func (self *Storage) UpdateFeedRuntime(ctx context.Context, feed *model.Feed,
 ) error {
-	_, err := s.db.Exec(ctx, `
+	_, err := self.db.Exec(ctx, `
 UPDATE feeds
 SET
 	etag_header = $1,
@@ -413,9 +413,9 @@ WHERE id = $8 AND user_id = $9`,
 }
 
 // IncFeedErrors updates feed errors.
-func (s *Storage) IncFeedErrors(ctx context.Context, feed *model.Feed,
+func (self *Storage) IncFeedErrors(ctx context.Context, feed *model.Feed,
 ) error {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 UPDATE feeds
    SET parsing_error_msg = $3,
        parsing_error_count = parsing_error_count + 1,
@@ -440,11 +440,11 @@ RETURNING parsing_error_count`,
 }
 
 // RemoveFeed removes a feed and all entries.
-func (s *Storage) RemoveFeed(ctx context.Context, userID, feedID int64) (bool,
+func (self *Storage) RemoveFeed(ctx context.Context, userID, feedID int64) (bool,
 	error,
 ) {
 	var affected bool
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, self.db, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx,
 			`DELETE FROM entries WHERE user_id=$1 AND feed_id=$2`, userID, feedID)
 		if err != nil {
@@ -466,7 +466,7 @@ func (s *Storage) RemoveFeed(ctx context.Context, userID, feedID int64) (bool,
 	return affected, nil
 }
 
-func (s *Storage) RemoveMultipleFeeds(ctx context.Context, userID int64,
+func (self *Storage) RemoveMultipleFeeds(ctx context.Context, userID int64,
 	feedIDs []int64,
 ) error {
 	logging.FromContext(ctx).Debug("Deleting multiple feeds",
@@ -474,7 +474,7 @@ func (s *Storage) RemoveMultipleFeeds(ctx context.Context, userID int64,
 		slog.Int("num_of_feeds", len(feedIDs)),
 		slog.Any("feed_ids", feedIDs))
 
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, self.db, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx,
 			`DELETE FROM entries WHERE user_id=$1 AND feed_id=ANY($2)`,
 			userID, feedIDs)
@@ -497,8 +497,8 @@ func (s *Storage) RemoveMultipleFeeds(ctx context.Context, userID int64,
 }
 
 // ResetFeedErrors removes all feed errors.
-func (s *Storage) ResetFeedErrors(ctx context.Context) error {
-	_, err := s.db.Exec(ctx, `
+func (self *Storage) ResetFeedErrors(ctx context.Context) error {
+	_, err := self.db.Exec(ctx, `
 UPDATE feeds SET
   parsing_error_count = 0,
   parsing_error_msg = ''
@@ -509,17 +509,17 @@ UPDATE feeds SET
 	return nil
 }
 
-func (s *Storage) ResetNextCheckAt(ctx context.Context) error {
-	_, err := s.db.Exec(ctx, `UPDATE feeds SET next_check_at=now()`)
+func (self *Storage) ResetNextCheckAt(ctx context.Context) error {
+	_, err := self.db.Exec(ctx, `UPDATE feeds SET next_check_at=now()`)
 	if err != nil {
 		return fmt.Errorf("storage: failed reset next check: %w", err)
 	}
 	return nil
 }
 
-func (s *Storage) FeedByURL(ctx context.Context, userID int64, u string,
+func (self *Storage) FeedByURL(ctx context.Context, userID int64, u string,
 ) (*model.Feed, error) {
-	feed, err := s.NewFeedQueryBuilder(userID).FeedByURL(ctx, u)
+	feed, err := self.NewFeedQueryBuilder(userID).FeedByURL(ctx, u)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	} else if err != nil {

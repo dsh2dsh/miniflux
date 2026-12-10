@@ -21,8 +21,8 @@ import (
 type UserByIDFunc func(ctx context.Context, userID int64) (*model.User, error)
 
 // CountUsers returns the total number of users.
-func (s *Storage) CountUsers(ctx context.Context) (int, error) {
-	rows, _ := s.db.Query(ctx, `SELECT count(*) FROM users`)
+func (self *Storage) CountUsers(ctx context.Context) (int, error) {
+	rows, _ := self.db.Query(ctx, `SELECT count(*) FROM users`)
 	count, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[int])
 	if err != nil {
 		return 0, fmt.Errorf("storage: unable count users: %w", err)
@@ -31,8 +31,8 @@ func (s *Storage) CountUsers(ctx context.Context) (int, error) {
 }
 
 // SetLastLogin updates the last login date of a user.
-func (s *Storage) SetLastLogin(ctx context.Context, userID int64) error {
-	_, err := s.db.Exec(ctx,
+func (self *Storage) SetLastLogin(ctx context.Context, userID int64) error {
+	_, err := self.db.Exec(ctx,
 		`UPDATE users SET last_login_at=now() WHERE id=$1`, userID)
 	if err != nil {
 		return fmt.Errorf(`store: unable to update last login date: %w`, err)
@@ -41,8 +41,8 @@ func (s *Storage) SetLastLogin(ctx context.Context, userID int64) error {
 }
 
 // UserExists checks if a user exists by using the given username.
-func (s *Storage) UserExists(ctx context.Context, username string) bool {
-	rows, _ := s.db.Query(ctx, `
+func (self *Storage) UserExists(ctx context.Context, username string) bool {
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS(
   SELECT FROM users WHERE username=LOWER($1))`, username)
 
@@ -56,10 +56,10 @@ SELECT EXISTS(
 }
 
 // AnotherUserExists checks if another user exists with the given username.
-func (s *Storage) AnotherUserExists(ctx context.Context, userID int64,
+func (self *Storage) AnotherUserExists(ctx context.Context, userID int64,
 	username string,
 ) bool {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS (
   SELECT FROM users WHERE id != $1 AND username=LOWER($2))`,
 		userID, username)
@@ -77,7 +77,7 @@ SELECT EXISTS (
 }
 
 // CreateUser creates a new user.
-func (s *Storage) CreateUser(ctx context.Context,
+func (self *Storage) CreateUser(ctx context.Context,
 	userCreationRequest *model.UserCreationRequest,
 ) (user *model.User, _ error) {
 	var hashedPassword string
@@ -89,7 +89,7 @@ func (s *Storage) CreateUser(ctx context.Context,
 		hashedPassword = hash
 	}
 
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, self.db, func(tx pgx.Tx) error {
 		rows, _ := tx.Query(ctx, `
 INSERT INTO users
   (username, password, is_admin, google_id, openid_connect_id)
@@ -152,7 +152,7 @@ RETURNING
 }
 
 // UpdateUser updates a user.
-func (s *Storage) UpdateUser(ctx context.Context, user *model.User) error {
+func (self *Storage) UpdateUser(ctx context.Context, user *model.User) error {
 	user.ExternalFontHosts = strings.TrimSpace(user.ExternalFontHosts)
 
 	var hashedPassword string
@@ -164,8 +164,8 @@ func (s *Storage) UpdateUser(ctx context.Context, user *model.User) error {
 		hashedPassword = hash
 	}
 
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		_, err := s.db.Exec(ctx, `
+	err := pgx.BeginFunc(ctx, self.db, func(tx pgx.Tx) error {
+		_, err := self.db.Exec(ctx, `
 UPDATE users SET
   username = LOWER($1),
   is_admin = $2,
@@ -245,7 +245,7 @@ WHERE id = $29`,
 }
 
 // UserByID finds a user by the ID.
-func (s *Storage) UserByID(ctx context.Context, userID int64,
+func (self *Storage) UserByID(ctx context.Context, userID int64,
 ) (*model.User, error) {
 	query := `
 SELECT
@@ -280,11 +280,11 @@ SELECT
   keep_filter_entry_rules,
   extra
 FROM users WHERE id = $1`
-	return s.fetchUser(ctx, query, userID)
+	return self.fetchUser(ctx, query, userID)
 }
 
 // UserByUsername finds a user by the username.
-func (s *Storage) UserByUsername(ctx context.Context, username string,
+func (self *Storage) UserByUsername(ctx context.Context, username string,
 ) (*model.User, error) {
 	query := `
 SELECT
@@ -319,14 +319,14 @@ SELECT
   keep_filter_entry_rules,
   extra
 FROM users WHERE username=LOWER($1)`
-	return s.fetchUser(ctx, query, username)
+	return self.fetchUser(ctx, query, username)
 }
 
 // UserByField finds a user by a field value.
-func (s *Storage) UserByField(ctx context.Context, field, value string,
+func (self *Storage) UserByField(ctx context.Context, field, value string,
 ) (*model.User, error) {
 	query := userByFieldQuery(pgx.Identifier([]string{field}).Sanitize())
-	return s.fetchUser(ctx, query, value)
+	return self.fetchUser(ctx, query, value)
 }
 
 func userByFieldQuery(field string) string {
@@ -367,10 +367,10 @@ FROM users WHERE ` + field + " = $1"
 
 // AnotherUserWithFieldExists returns true if a user has the value set for the
 // given field.
-func (s *Storage) AnotherUserWithFieldExists(ctx context.Context, userID int64,
+func (self *Storage) AnotherUserWithFieldExists(ctx context.Context, userID int64,
 	field, value string,
 ) (bool, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS(
   SELECT FROM users
    WHERE id <> $1 AND `+pgx.Identifier([]string{field}).Sanitize()+`=$2)`,
@@ -384,9 +384,9 @@ SELECT EXISTS(
 	return result, nil
 }
 
-func (s *Storage) fetchUser(ctx context.Context, query string, args ...any,
+func (self *Storage) fetchUser(ctx context.Context, query string, args ...any,
 ) (*model.User, error) {
-	rows, _ := s.db.Query(ctx, query, args...)
+	rows, _ := self.db.Query(ctx, query, args...)
 	user, err := pgx.CollectExactlyOneRow(rows,
 		pgx.RowToAddrOfStructByNameLax[model.User])
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -398,14 +398,14 @@ func (s *Storage) fetchUser(ctx context.Context, query string, args ...any,
 }
 
 // RemoveUser deletes user data.
-func (s *Storage) RemoveUser(ctx context.Context, userID int64) (bool, error) {
+func (self *Storage) RemoveUser(ctx context.Context, userID int64) (bool, error) {
 	log := logging.FromContext(ctx).With(slog.Int64("user_id", userID))
-	if err := s.deleteUserFeeds(ctx, userID); err != nil {
+	if err := self.deleteUserFeeds(ctx, userID); err != nil {
 		log.Error("Unable to delete user feeds", slog.Any("error", err))
 		return false, err
 	}
 
-	affected, err := s.removeUser(ctx, userID)
+	affected, err := self.removeUser(ctx, userID)
 	if err != nil {
 		log.Error("storage: failed delete user", slog.Any("error", err))
 		return false, err
@@ -413,23 +413,23 @@ func (s *Storage) RemoveUser(ctx context.Context, userID int64) (bool, error) {
 	return affected, nil
 }
 
-func (s *Storage) deleteUserFeeds(ctx context.Context, userID int64) error {
-	rows, _ := s.db.Query(ctx, `SELECT id FROM feeds WHERE user_id=$1`, userID)
+func (self *Storage) deleteUserFeeds(ctx context.Context, userID int64) error {
+	rows, _ := self.db.Query(ctx, `SELECT id FROM feeds WHERE user_id=$1`, userID)
 
 	feedIDs, err := pgx.CollectRows(rows, pgx.RowTo[int64])
 	if err != nil {
 		return fmt.Errorf(`store: unable to get user feeds: %w`, err)
 	}
 
-	if err := s.RemoveMultipleFeeds(ctx, userID, feedIDs); err != nil {
+	if err := self.RemoveMultipleFeeds(ctx, userID, feedIDs); err != nil {
 		return err
 	}
 	return nil
 }
 
 // removeUser deletes a user.
-func (s *Storage) removeUser(ctx context.Context, userID int64) (bool, error) {
-	result, err := s.db.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID)
+func (self *Storage) removeUser(ctx context.Context, userID int64) (bool, error) {
+	result, err := self.db.Exec(ctx, `DELETE FROM users WHERE id = $1`, userID)
 	if err != nil {
 		return false, fmt.Errorf("storage: unable to remove user #%d: %w",
 			userID, err)
@@ -438,8 +438,8 @@ func (s *Storage) removeUser(ctx context.Context, userID int64) (bool, error) {
 }
 
 // Users returns all users.
-func (s *Storage) Users(ctx context.Context) (model.Users, error) {
-	rows, _ := s.db.Query(ctx, `
+func (self *Storage) Users(ctx context.Context) (model.Users, error) {
+	rows, _ := self.db.Query(ctx, `
 SELECT
   id,
   username,
@@ -482,10 +482,10 @@ FROM users ORDER BY username ASC`)
 }
 
 // CheckPassword validate the hashed password.
-func (s *Storage) CheckPassword(ctx context.Context, username, password string,
+func (self *Storage) CheckPassword(ctx context.Context, username, password string,
 ) error {
 	username = strings.ToLower(username)
-	rows, _ := s.db.Query(ctx, `SELECT password FROM users WHERE username = $1`,
+	rows, _ := self.db.Query(ctx, `SELECT password FROM users WHERE username = $1`,
 		username)
 
 	hash, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[string])
@@ -507,8 +507,8 @@ func (s *Storage) CheckPassword(ctx context.Context, username, password string,
 }
 
 // HasPassword returns true if the given user has a password defined.
-func (s *Storage) HasPassword(ctx context.Context, userID int64) (bool, error) {
-	rows, _ := s.db.Query(ctx, `
+func (self *Storage) HasPassword(ctx context.Context, userID int64) (bool, error) {
+	rows, _ := self.db.Query(ctx, `
 SELECT EXISTS(
   SELECT FROM users WHERE id=$1 AND password <> '')`, userID)
 
@@ -519,7 +519,7 @@ SELECT EXISTS(
 	return result, nil
 }
 
-func (s *Storage) UserSession(ctx context.Context, id string) (*model.User,
+func (self *Storage) UserSession(ctx context.Context, id string) (*model.User,
 	*model.Session, error,
 ) {
 	query := `
@@ -564,7 +564,7 @@ WHERE s.id = $1 AND u.id = s.user_id`
 	user := &model.User{}
 	sess := &model.Session{ID: id}
 
-	err := s.db.QueryRow(ctx, query, id).Scan(
+	err := self.db.QueryRow(ctx, query, id).Scan(
 		&sess.UserID,
 		&sess.Data,
 		&sess.CreatedAt,
@@ -607,7 +607,7 @@ WHERE s.id = $1 AND u.id = s.user_id`
 	return user, sess, nil
 }
 
-func (s *Storage) UserAPIKey(ctx context.Context, token string) (*model.User,
+func (self *Storage) UserAPIKey(ctx context.Context, token string) (*model.User,
 	*model.APIKey, error,
 ) {
 	query := `
@@ -653,7 +653,7 @@ WHERE k.token = $1 AND u.id = k.user_id`
 	user := &model.User{}
 	apiKey := &model.APIKey{Token: crypto.SHA256(token)}
 
-	err := s.db.QueryRow(ctx, query, apiKey.Token).Scan(
+	err := self.db.QueryRow(ctx, query, apiKey.Token).Scan(
 		&apiKey.ID,
 		&apiKey.UserID,
 		&apiKey.Description,
@@ -698,8 +698,8 @@ WHERE k.token = $1 AND u.id = k.user_id`
 }
 
 // UserByFeverToken returns a user by using the Fever API token.
-func (s *Storage) UserByFeverToken(ctx context.Context, token string,
+func (self *Storage) UserByFeverToken(ctx context.Context, token string,
 ) (*model.User, error) {
 	query := userByFieldQuery(`extra->'integration'->>'fever_token'`)
-	return s.fetchUser(ctx, query, token)
+	return self.fetchUser(ctx, query, token)
 }

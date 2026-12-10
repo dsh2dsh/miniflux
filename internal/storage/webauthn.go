@@ -18,10 +18,10 @@ import (
 )
 
 // AddWebAuthnCredential handles storage of webauthn credentials.
-func (s *Storage) AddWebAuthnCredential(ctx context.Context, userID int64,
+func (self *Storage) AddWebAuthnCredential(ctx context.Context, userID int64,
 	handle []byte, credential *webauthn.Credential,
 ) error {
-	_, err := s.db.Exec(ctx, `
+	_, err := self.db.Exec(ctx, `
 INSERT INTO webauthn_credentials (
   handle,
   cred_id,
@@ -51,13 +51,13 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
 	return nil
 }
 
-func (s *Storage) WebAuthnCredentialByHandle(ctx context.Context, handle []byte,
+func (self *Storage) WebAuthnCredentialByHandle(ctx context.Context, handle []byte,
 ) (int64, *model.WebAuthnCredential, error) {
 	credential := &model.WebAuthnCredential{}
 	var userID int64
 	var backupEligible pgtype.Bool
 
-	err := s.db.QueryRow(ctx, `
+	err := self.db.QueryRow(ctx, `
 SELECT
 	user_id,
 	cred_id,
@@ -97,9 +97,9 @@ SELECT
 	return userID, credential, nil
 }
 
-func (s *Storage) WebAuthnCredentialsByUserID(ctx context.Context, userID int64,
+func (self *Storage) WebAuthnCredentialsByUserID(ctx context.Context, userID int64,
 ) ([]model.WebAuthnCredential, error) {
-	rows, err := s.db.Query(ctx, `
+	rows, err := self.db.Query(ctx, `
 SELECT
   handle,
   cred_id,
@@ -156,10 +156,10 @@ WHERE user_id = $1`, userID)
 // WebAuthnSaveLogin writes back the per-assertion fields (sign count, clone
 // warning, backup state, BE) the WebAuthn spec requires after every successful
 // login.
-func (s *Storage) WebAuthnSaveLogin(ctx context.Context, handle []byte,
+func (self *Storage) WebAuthnSaveLogin(ctx context.Context, handle []byte,
 	credential *webauthn.Credential,
 ) error {
-	_, err := s.db.Exec(ctx, `
+	_, err := self.db.Exec(ctx, `
 UPDATE webauthn_credentials
    SET last_seen_on = NOW(),
        sign_count = $2,
@@ -179,10 +179,10 @@ UPDATE webauthn_credentials
 	return nil
 }
 
-func (s *Storage) WebAuthnUpdateName(ctx context.Context, userID int64,
+func (self *Storage) WebAuthnUpdateName(ctx context.Context, userID int64,
 	handle []byte, name string,
 ) (int64, error) {
-	result, err := s.db.Exec(ctx, `
+	result, err := self.db.Exec(ctx, `
 UPDATE webauthn_credentials
    SET name = $1
  WHERE user_id = $2 AND handle = $3`,
@@ -194,10 +194,10 @@ UPDATE webauthn_credentials
 	return result.RowsAffected(), nil
 }
 
-func (s *Storage) CountWebAuthnCredentialsByUserID(ctx context.Context,
+func (self *Storage) CountWebAuthnCredentialsByUserID(ctx context.Context,
 	userID int64,
 ) int {
-	rows, _ := s.db.Query(ctx,
+	rows, _ := self.db.Query(ctx,
 		`SELECT COUNT(*) FROM webauthn_credentials WHERE user_id = $1`, userID)
 
 	count, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[int])
@@ -213,10 +213,10 @@ func (s *Storage) CountWebAuthnCredentialsByUserID(ctx context.Context,
 	return count
 }
 
-func (s *Storage) DeleteCredentialByHandle(ctx context.Context, userID int64,
+func (self *Storage) DeleteCredentialByHandle(ctx context.Context, userID int64,
 	handle []byte,
 ) error {
-	_, err := s.db.Exec(ctx,
+	_, err := self.db.Exec(ctx,
 		`DELETE FROM webauthn_credentials WHERE user_id = $1 AND handle = $2`,
 		userID, handle)
 	if err != nil {
@@ -225,10 +225,10 @@ func (s *Storage) DeleteCredentialByHandle(ctx context.Context, userID int64,
 	return nil
 }
 
-func (s *Storage) DeleteAllWebAuthnCredentialsByUserID(ctx context.Context,
+func (self *Storage) DeleteAllWebAuthnCredentialsByUserID(ctx context.Context,
 	userID int64,
 ) error {
-	_, err := s.db.Exec(ctx,
+	_, err := self.db.Exec(ctx,
 		`DELETE FROM webauthn_credentials WHERE user_id = $1`, userID)
 	if err != nil {
 		return fmt.Errorf("storage: unable delete webauthn credentials: %w", err)

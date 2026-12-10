@@ -10,9 +10,9 @@ func WithoutDedup() Option {
 	return func(s *Storage) { s.WithDedup(nil) }
 }
 
-func (s *Storage) WithDedup(d *DedupEntries) *Storage {
-	s.dedup = d
-	return s
+func (self *Storage) WithDedup(d *DedupEntries) *Storage {
+	self.dedup = d
+	return self
 }
 
-func (s *Storage) DedupEntries() *DedupEntries { return s.dedup }
+func (self *Storage) DedupEntries() *DedupEntries { return self.dedup }

@@ -20,10 +20,10 @@ import (
 
 // CountAllEntries returns the number of entries for each status in the
 // database.
-func (s *Storage) CountAllEntries(ctx context.Context) (map[string]int64,
+func (self *Storage) CountAllEntries(ctx context.Context) (map[string]int64,
 	error,
 ) {
-	rows, _ := s.db.Query(ctx,
+	rows, _ := self.db.Query(ctx,
 		`SELECT status, count(*) AS count FROM entries GROUP BY status`)
 
 	const total = "total"
@@ -52,8 +52,8 @@ func (s *Storage) CountAllEntries(ctx context.Context) (map[string]int64,
 }
 
 // CountUnreadEntries returns the number of unread entries.
-func (s *Storage) CountUnreadEntries(ctx context.Context, userID int64) int {
-	builder := s.NewEntryQueryBuilder(userID).
+func (self *Storage) CountUnreadEntries(ctx context.Context, userID int64) int {
+	builder := self.NewEntryQueryBuilder(userID).
 		WithStatus(model.EntryStatusUnread).
 		WithGloballyVisible()
 
@@ -67,10 +67,10 @@ func (s *Storage) CountUnreadEntries(ctx context.Context, userID int64) int {
 }
 
 // UpdateEntryTitleAndContent updates entry title and content.
-func (s *Storage) UpdateEntryTitleAndContent(ctx context.Context,
+func (self *Storage) UpdateEntryTitleAndContent(ctx context.Context,
 	entry *model.Entry,
 ) error {
-	_, err := s.db.Exec(ctx, `
+	_, err := self.db.Exec(ctx, `
 UPDATE entries
    SET title = $1,
        content = $2,
@@ -86,11 +86,11 @@ UPDATE entries
 	return nil
 }
 
-func (s *Storage) GetReadTime(ctx context.Context, feedID int64,
+func (self *Storage) GetReadTime(ctx context.Context, feedID int64,
 	entryHash string,
 ) int {
 	// Note: This query uses entries_feed_id_hash_key index
-	rows, _ := s.db.Query(ctx,
+	rows, _ := self.db.Query(ctx,
 		`SELECT reading_time FROM entries WHERE feed_id=$1 AND hash=$2`,
 		feedID, entryHash)
 
@@ -106,7 +106,7 @@ func (s *Storage) GetReadTime(ctx context.Context, feedID int64,
 }
 
 // StoreFeedEntries updates feed entries while refreshing a feed.
-func (s *Storage) StoreFeedEntries(ctx context.Context, userID, feedID int64,
+func (self *Storage) StoreFeedEntries(ctx context.Context, userID, feedID int64,
 	entries model.Entries, forceUpdate bool,
 ) (*model.FeedRefreshed, error) {
 	if len(entries) == 0 {
@@ -114,8 +114,8 @@ func (s *Storage) StoreFeedEntries(ctx context.Context, userID, feedID int64,
 	}
 
 	var refreshed *model.FeedRefreshed
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) (err error) {
-		refreshed, err = s.refreshEntries(ctx, tx, userID, feedID, entries,
+	err := pgx.BeginFunc(ctx, self.db, func(tx pgx.Tx) (err error) {
+		refreshed, err = self.refreshEntries(ctx, tx, userID, feedID, entries,
 			forceUpdate)
 		if err != nil {
 			return err
@@ -128,25 +128,25 @@ func (s *Storage) StoreFeedEntries(ctx context.Context, userID, feedID int64,
 	return refreshed, nil
 }
 
-func (s *Storage) refreshEntries(ctx context.Context, tx pgx.Tx, userID,
+func (self *Storage) refreshEntries(ctx context.Context, tx pgx.Tx, userID,
 	feedID int64, entries model.Entries, force bool,
 ) (*model.FeedRefreshed, error) {
-	refreshed, err := s.knownEntries(ctx, tx, userID, feedID, entries, force)
+	refreshed, err := self.knownEntries(ctx, tx, userID, feedID, entries, force)
 	if err != nil {
 		return nil, err
 	}
 
-	if err = s.updateEntries(ctx, tx, refreshed.Updated); err != nil {
+	if err = self.updateEntries(ctx, tx, refreshed.Updated); err != nil {
 		return refreshed, err
 	}
-	return refreshed, s.createEntries(ctx, tx, refreshed.Created)
+	return refreshed, self.createEntries(ctx, tx, refreshed.Created)
 }
 
-func (s *Storage) knownEntries(ctx context.Context, tx pgx.Tx, userID,
+func (self *Storage) knownEntries(ctx context.Context, tx pgx.Tx, userID,
 	feedID int64, entries model.Entries, force bool,
 ) (*model.FeedRefreshed, error) {
 	hashes := entries.RefreshFeed(userID, feedID)
-	published, err := s.publishedEntries(ctx, tx, userID, hashes)
+	published, err := self.publishedEntries(ctx, tx, userID, hashes)
 	if err != nil {
 		return nil, err
 	}
@@ -154,13 +154,13 @@ func (s *Storage) knownEntries(ctx context.Context, tx pgx.Tx, userID,
 	refreshed := model.NewFeedRefreshed().WithForceUpdate(force).
 		Append(feedID, entries, published)
 
-	if dd := s.DedupEntries(); dd != nil {
+	if dd := self.DedupEntries(); dd != nil {
 		dd.Filter(userID, refreshed)
 	}
 	return refreshed, nil
 }
 
-func (s *Storage) publishedEntries(ctx context.Context, tx pgx.Tx,
+func (self *Storage) publishedEntries(ctx context.Context, tx pgx.Tx,
 	userID int64, hashes []string,
 ) ([]model.Entry, error) {
 	if len(hashes) == 0 {
@@ -200,7 +200,7 @@ SELECT feed_id, status, hash, published_at
 	return entries, nil
 }
 
-func (s *Storage) updateEntries(ctx context.Context, tx pgx.Tx,
+func (self *Storage) updateEntries(ctx context.Context, tx pgx.Tx,
 	entries model.Entries,
 ) error {
 	if len(entries) == 0 {
@@ -209,7 +209,7 @@ func (s *Storage) updateEntries(ctx context.Context, tx pgx.Tx,
 
 	var batch pgx.Batch
 	for _, e := range entries {
-		s.queueUpdateEntry(&batch, e)
+		self.queueUpdateEntry(&batch, e)
 	}
 
 	if err := tx.SendBatch(ctx, &batch).Close(); err != nil {
@@ -219,7 +219,7 @@ func (s *Storage) updateEntries(ctx context.Context, tx pgx.Tx,
 	return nil
 }
 
-func (s *Storage) queueUpdateEntry(batch *pgx.Batch, e *model.Entry) {
+func (self *Storage) queueUpdateEntry(batch *pgx.Batch, e *model.Entry) {
 	args := append(make([]any, 0, 14),
 		e.UserID, e.FeedID, e.Hash,
 		e.Title,
@@ -267,14 +267,14 @@ RETURNING id, changed_at`
 	})
 }
 
-func (s *Storage) createEntries(ctx context.Context, tx pgx.Tx,
+func (self *Storage) createEntries(ctx context.Context, tx pgx.Tx,
 	entries model.Entries,
 ) error {
 	switch len(entries) {
 	case 0:
 		return nil
 	case 1, 2:
-		return s.batchCreateEntries(ctx, tx, entries)
+		return self.batchCreateEntries(ctx, tx, entries)
 	}
 
 	byHash := make(map[string]*model.Entry, len(entries))
@@ -350,12 +350,12 @@ SELECT id, hash, created_at, changed_at
 	return nil
 }
 
-func (s *Storage) batchCreateEntries(ctx context.Context, tx pgx.Tx,
+func (self *Storage) batchCreateEntries(ctx context.Context, tx pgx.Tx,
 	entries model.Entries,
 ) error {
 	var batch pgx.Batch
 	for _, e := range entries {
-		s.queueCreateEntry(&batch, e)
+		self.queueCreateEntry(&batch, e)
 	}
 
 	if err := tx.SendBatch(ctx, &batch).Close(); err != nil {
@@ -365,7 +365,7 @@ func (s *Storage) batchCreateEntries(ctx context.Context, tx pgx.Tx,
 	return nil
 }
 
-func (s *Storage) queueCreateEntry(batch *pgx.Batch, e *model.Entry) {
+func (self *Storage) queueCreateEntry(batch *pgx.Batch, e *model.Entry) {
 	batch.Queue(`
 INSERT INTO entries (
   status,
@@ -412,17 +412,17 @@ RETURNING id, created_at, changed_at`,
 
 // DeleteUnknownEntries deletes from the database entries marked as "removed"
 // and not visible anymore in the feed.
-func (s *Storage) DeleteUnknownEntries(ctx context.Context, feedID int64,
+func (self *Storage) DeleteUnknownEntries(ctx context.Context, feedID int64,
 	keepHashes []string,
 ) (int, error) {
 	var result pgconn.CommandTag
 	var err error
 	if len(keepHashes) == 0 {
-		result, err = s.db.Exec(ctx,
+		result, err = self.db.Exec(ctx,
 			`DELETE FROM entries WHERE feed_id = $1 AND status = $2`,
 			feedID, model.EntryStatusRemoved)
 	} else {
-		result, err = s.db.Exec(ctx, `
+		result, err = self.db.Exec(ctx, `
 DELETE FROM entries
  WHERE feed_id = $1 AND status = $2 AND NOT (hash = ANY($3))`,
 			feedID, model.EntryStatusRemoved, keepHashes)
@@ -435,14 +435,14 @@ DELETE FROM entries
 
 // ArchiveEntries changes the status of entries to "removed" after the given
 // number of days and clears the content fields, keeping only their metadata.
-func (s *Storage) ArchiveEntries(ctx context.Context, status string,
+func (self *Storage) ArchiveEntries(ctx context.Context, status string,
 	days, limit int,
 ) (int64, error) {
 	if days < 0 || limit <= 0 {
 		return 0, nil
 	}
 
-	result, err := s.db.Exec(ctx, `
+	result, err := self.db.Exec(ctx, `
 UPDATE entries
    SET status       = $1,
        title        = '',
@@ -472,10 +472,10 @@ UPDATE entries
 }
 
 // SetEntriesStatus update the status of the given list of entries.
-func (s *Storage) SetEntriesStatus(ctx context.Context, userID int64,
+func (self *Storage) SetEntriesStatus(ctx context.Context, userID int64,
 	entryIDs []int64, status string,
 ) error {
-	_, err := s.db.Exec(ctx, `
+	_, err := self.db.Exec(ctx, `
 UPDATE entries
    SET status = $1, changed_at = now()
  WHERE user_id = $2 AND id = ANY($3) AND status <> $4`,
@@ -487,10 +487,10 @@ UPDATE entries
 	return nil
 }
 
-func (s *Storage) SetEntriesStatusCount(ctx context.Context, userID int64,
+func (self *Storage) SetEntriesStatusCount(ctx context.Context, userID int64,
 	entryIDs []int64, status string,
 ) (int, error) {
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 WITH updated AS (
   UPDATE entries
      SET status = $1, changed_at = now()
@@ -515,10 +515,10 @@ SELECT count(*)
 
 // SetEntriesBookmarkedState updates the bookmarked state for the given list of
 // entries.
-func (s *Storage) SetEntriesBookmarkedState(ctx context.Context, userID int64,
+func (self *Storage) SetEntriesBookmarkedState(ctx context.Context, userID int64,
 	entryIDs []int64, starred bool,
 ) error {
-	result, err := s.db.Exec(ctx, `
+	result, err := self.db.Exec(ctx, `
 UPDATE entries
    SET starred=$1, changed_at=now()
  WHERE user_id=$2 AND id=ANY($3)`,
@@ -535,9 +535,9 @@ UPDATE entries
 }
 
 // ToggleBookmark toggles entry bookmark value.
-func (s *Storage) ToggleBookmark(ctx context.Context, userID, entryID int64,
+func (self *Storage) ToggleBookmark(ctx context.Context, userID, entryID int64,
 ) (int64, error) {
-	result, err := s.db.Exec(ctx, `
+	result, err := self.db.Exec(ctx, `
 UPDATE entries
    SET starred = NOT starred, changed_at=now()
  WHERE user_id=$1 AND id=$2`,
@@ -550,8 +550,8 @@ UPDATE entries
 }
 
 // FlushHistory changes all entries with the status "read" to "removed".
-func (s *Storage) FlushHistory(ctx context.Context, userID int64) error {
-	_, err := s.db.Exec(ctx, `
+func (self *Storage) FlushHistory(ctx context.Context, userID int64) error {
+	_, err := self.db.Exec(ctx, `
 UPDATE entries
    SET status = $1, changed_at = now()
  WHERE user_id = $2 AND status = $3 AND starred IS FALSE`,
@@ -563,8 +563,8 @@ UPDATE entries
 }
 
 // MarkAllAsRead updates all user entries to the read status.
-func (s *Storage) MarkAllAsRead(ctx context.Context, userID int64) error {
-	result, err := s.db.Exec(ctx, `
+func (self *Storage) MarkAllAsRead(ctx context.Context, userID int64) error {
+	result, err := self.db.Exec(ctx, `
 UPDATE entries
    SET status=$1, changed_at=now()
  WHERE user_id=$2 AND status=$3`,
@@ -581,10 +581,10 @@ UPDATE entries
 
 // MarkAllAsReadBeforeDate updates all user entries to the read status before
 // the given date.
-func (s *Storage) MarkAllAsReadBeforeDate(ctx context.Context, userID int64,
+func (self *Storage) MarkAllAsReadBeforeDate(ctx context.Context, userID int64,
 	before time.Time,
 ) error {
-	result, err := s.db.Exec(ctx, `
+	result, err := self.db.Exec(ctx, `
 UPDATE entries
    SET status=$1, changed_at=now()
  WHERE user_id=$2 AND status=$3 AND published_at < $4`,
@@ -606,10 +606,10 @@ UPDATE entries
 // MarkGloballyVisibleFeedsAsRead marks as read the unread entries that are
 // visible in the global unread view, i.e. those belonging to a feed and a
 // category that are both not hidden globally.
-func (s *Storage) MarkGloballyVisibleFeedsAsRead(ctx context.Context,
+func (self *Storage) MarkGloballyVisibleFeedsAsRead(ctx context.Context,
 	userID int64,
 ) error {
-	result, err := s.db.Exec(ctx, `
+	result, err := self.db.Exec(ctx, `
 UPDATE entries
    SET status = $1, changed_at = now()
   FROM feeds JOIN categories ON (categories.id = feeds.category_id)
@@ -633,10 +633,10 @@ UPDATE entries
 }
 
 // MarkFeedAsRead updates all feed entries to the read status.
-func (s *Storage) MarkFeedAsRead(ctx context.Context, userID, feedID int64,
+func (self *Storage) MarkFeedAsRead(ctx context.Context, userID, feedID int64,
 	before time.Time,
 ) (bool, error) {
-	result, err := s.db.Exec(ctx, `
+	result, err := self.db.Exec(ctx, `
 UPDATE entries
    SET status=$1, changed_at=now()
  WHERE user_id=$2 AND feed_id=$3 AND status=$4 AND published_at < $5`,
@@ -655,10 +655,10 @@ UPDATE entries
 }
 
 // MarkCategoryAsRead updates all category entries to the read status.
-func (s *Storage) MarkCategoryAsRead(ctx context.Context, userID,
+func (self *Storage) MarkCategoryAsRead(ctx context.Context, userID,
 	categoryID int64, before time.Time,
 ) (bool, error) {
-	result, err := s.db.Exec(ctx, `
+	result, err := self.db.Exec(ctx, `
 UPDATE entries
    SET status=$1, changed_at=now()
   FROM feeds
@@ -678,14 +678,14 @@ UPDATE entries
 	return result.RowsAffected() != 0, nil
 }
 
-func (s *Storage) KnownEntryHashes(ctx context.Context, feedID int64,
+func (self *Storage) KnownEntryHashes(ctx context.Context, feedID int64,
 	hashes []string,
 ) ([]model.Entry, error) {
 	if len(hashes) == 0 {
 		return nil, nil
 	}
 
-	rows, _ := s.db.Query(ctx, `
+	rows, _ := self.db.Query(ctx, `
 SELECT hash, published_at
   FROM entries WHERE feed_id = $1 AND hash = ANY($2)`,
 		feedID, hashes)

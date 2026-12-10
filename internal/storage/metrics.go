@@ -111,7 +111,7 @@ var (
 	}, []string{"status"})
 )
 
-func (s *Storage) RegisterMetricts() {
+func (self *Storage) RegisterMetricts() {
 	prometheus.MustRegister(
 		poolAcquireCountGauge,
 		poolAcquireDurationGauge,
@@ -132,14 +132,14 @@ func (s *Storage) RegisterMetricts() {
 		entriesGauge)
 }
 
-func (s *Storage) Metrics(ctx context.Context, fromDB bool) error {
+func (self *Storage) Metrics(ctx context.Context, fromDB bool) error {
 	if fromDB {
-		if err := s.metricsFromDB(ctx); err != nil {
+		if err := self.metricsFromDB(ctx); err != nil {
 			return err
 		}
 	}
 
-	stat := s.db.Stat()
+	stat := self.db.Stat()
 	poolAcquireCountGauge.Set(float64(stat.AcquireCount()))
 	poolAcquireDurationGauge.Set(float64(stat.AcquireDuration()))
 	poolAcquiredConnsGauge.Set(float64(stat.AcquiredConns()))
@@ -156,21 +156,21 @@ func (s *Storage) Metrics(ctx context.Context, fromDB bool) error {
 	return nil
 }
 
-func (s *Storage) metricsFromDB(ctx context.Context) error {
+func (self *Storage) metricsFromDB(ctx context.Context) error {
 	g, ctx := errgroup.WithContext(ctx)
-	g.Go(func() error { return s.updateUsersGauge(ctx) })
-	g.Go(func() error { return s.updateBrokenFeedsGauge(ctx) })
-	g.Go(func() error { return s.updateFeedsGauge(ctx) })
+	g.Go(func() error { return self.updateUsersGauge(ctx) })
+	g.Go(func() error { return self.updateBrokenFeedsGauge(ctx) })
+	g.Go(func() error { return self.updateFeedsGauge(ctx) })
 
-	if err := s.updateEntriesGauge(ctx); err != nil {
+	if err := self.updateEntriesGauge(ctx); err != nil {
 		_ = g.Wait()
 		return err
 	}
 	return g.Wait() //nolint:wrapcheck // already wrapped
 }
 
-func (s *Storage) updateUsersGauge(ctx context.Context) error {
-	usersCount, err := s.CountUsers(ctx)
+func (self *Storage) updateUsersGauge(ctx context.Context) error {
+	usersCount, err := self.CountUsers(ctx)
 	if err != nil {
 		return err
 	}
@@ -178,8 +178,8 @@ func (s *Storage) updateUsersGauge(ctx context.Context) error {
 	return nil
 }
 
-func (s *Storage) updateBrokenFeedsGauge(ctx context.Context) error {
-	feedsCount, err := s.CountAllFeedsWithErrors(ctx)
+func (self *Storage) updateBrokenFeedsGauge(ctx context.Context) error {
+	feedsCount, err := self.CountAllFeedsWithErrors(ctx)
 	if err != nil {
 		return err
 	}
@@ -187,8 +187,8 @@ func (s *Storage) updateBrokenFeedsGauge(ctx context.Context) error {
 	return nil
 }
 
-func (s *Storage) updateFeedsGauge(ctx context.Context) error {
-	feedsCount, err := s.CountAllFeeds(ctx)
+func (self *Storage) updateFeedsGauge(ctx context.Context) error {
+	feedsCount, err := self.CountAllFeeds(ctx)
 	if err != nil {
 		return err
 	}
@@ -198,8 +198,8 @@ func (s *Storage) updateFeedsGauge(ctx context.Context) error {
 	return nil
 }
 
-func (s *Storage) updateEntriesGauge(ctx context.Context) error {
-	entriesCount, err := s.CountAllEntries(ctx)
+func (self *Storage) updateEntriesGauge(ctx context.Context) error {
+	entriesCount, err := self.CountAllEntries(ctx)
 	if err != nil {
 		return err
 	}

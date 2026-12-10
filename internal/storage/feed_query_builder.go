@@ -19,9 +19,9 @@ import (
 )
 
 // NewFeedQueryBuilder returns a new FeedQueryBuilder.
-func (s *Storage) NewFeedQueryBuilder(userID int64) *FeedQueryBuilder {
+func (self *Storage) NewFeedQueryBuilder(userID int64) *FeedQueryBuilder {
 	return &FeedQueryBuilder{
-		db:                s.db,
+		db:                self.db,
 		args:              []any{userID},
 		conditions:        []string{"f.user_id = $1"},
 		counterArgs:       []any{userID, model.EntryStatusRead, model.EntryStatusUnread},

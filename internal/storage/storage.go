@@ -42,8 +42,8 @@ func New(ctx context.Context, connString string, maxConns, minConns int,
 	return &Storage{db: p}, nil
 }
 
-func (s *Storage) Close(ctx context.Context) {
-	stat := s.db.Stat()
+func (self *Storage) Close(ctx context.Context) {
+	stat := self.db.Stat()
 	logging.FromContext(ctx).Info("pgx pool statistics",
 		slog.GroupAttrs("acquire",
 			slog.Int64("count", stat.AcquireCount()),
@@ -61,12 +61,12 @@ func (s *Storage) Close(ctx context.Context) {
 		slog.Int64("new_conns_count", stat.NewConnsCount()),
 		slog.Int64("total_conns", int64(stat.TotalConns())),
 	)
-	s.db.Close()
+	self.db.Close()
 }
 
 // DatabaseVersion returns the version of the database which is in use.
-func (s *Storage) DatabaseVersion(ctx context.Context) string {
-	rows, _ := s.db.Query(ctx,
+func (self *Storage) DatabaseVersion(ctx context.Context) string {
+	rows, _ := self.db.Query(ctx,
 		`SELECT current_setting('server_version')`)
 	dbVersion, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[string])
 	if err != nil {
@@ -76,18 +76,18 @@ func (s *Storage) DatabaseVersion(ctx context.Context) string {
 }
 
 // Ping checks if the database connection works.
-func (s *Storage) Ping(ctx context.Context) error {
+func (self *Storage) Ping(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	if err := s.db.Ping(ctx); err != nil {
+	if err := self.db.Ping(ctx); err != nil {
 		return fmt.Errorf("storage: ping failed: %w", err)
 	}
 	return nil
 }
 
 // DBSize returns how much size the database is using in a pretty way.
-func (s *Storage) DBSize(ctx context.Context) (string, error) {
-	rows, _ := s.db.Query(ctx,
+func (self *Storage) DBSize(ctx context.Context) (string, error) {
+	rows, _ := self.db.Query(ctx,
 		"SELECT pg_size_pretty(pg_database_size(current_database()))")
 	size, err := pgx.CollectExactlyOneRow(rows, pgx.RowTo[string])
 	if err != nil {
@@ -96,8 +96,8 @@ func (s *Storage) DBSize(ctx context.Context) (string, error) {
 	return size, nil
 }
 
-func (s *Storage) Copy(opts ...Option) *Storage {
-	copied := *s
+func (self *Storage) Copy(opts ...Option) *Storage {
+	copied := *self
 	for _, opt := range opts {
 		opt(&copied)
 	}

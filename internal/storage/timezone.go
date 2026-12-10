@@ -12,8 +12,8 @@ import (
 )
 
 // Timezones returns all timezones supported by the database.
-func (s *Storage) Timezones(ctx context.Context) (map[string]string, error) {
-	rows, _ := s.db.Query(ctx,
+func (self *Storage) Timezones(ctx context.Context) (map[string]string, error) {
+	rows, _ := self.db.Query(ctx,
 		`SELECT name FROM pg_timezone_names ORDER BY name ASC`)
 
 	timezones := make(map[string]string)
