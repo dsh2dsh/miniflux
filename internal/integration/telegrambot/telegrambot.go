@@ -6,6 +6,7 @@ package telegrambot
 import (
 	"context"
 	"fmt"
+	"html"
 	"log/slog"
 	"strconv"
 
@@ -14,20 +15,10 @@ import (
 	"miniflux.app/v2/internal/urllib"
 )
 
-func PushEntry(ctx context.Context, feed *model.Feed, entry *model.Entry,
-	botToken, chatID string, topicID *int64, disableWebPagePreview,
-	disableNotification, disableButtons bool,
-) error {
-	formattedText := fmt.Sprintf(
-		`<b>%s</b> - <a href=%q>%s</a>`,
-		feed.Title,
-		entry.URL,
-		entry.Title,
-	)
-
+func PushEntry(ctx context.Context, feed *model.Feed, entry *model.Entry, botToken, chatID string, topicID *int64, disableWebPagePreview, disableNotification, disableButtons bool) error {
 	message := &MessageRequest{
 		ChatID:                chatID,
-		Text:                  formattedText,
+		Text:                  formatMessage(feed, entry),
 		ParseMode:             HTMLFormatting,
 		DisableWebPagePreview: disableWebPagePreview,
 		DisableNotification:   disableNotification,
@@ -66,4 +57,14 @@ func PushEntry(ctx context.Context, feed *model.Feed, entry *model.Entry,
 	client := NewClient(botToken, chatID)
 	_, err := client.SendMessage(ctx, message)
 	return err
+}
+
+// formatMessage returns the HTML text of the message for the given entry.
+func formatMessage(feed *model.Feed, entry *model.Entry) string {
+	return fmt.Sprintf(
+		`<b>%s</b> - <a href="%s">%s</a>`,
+		html.EscapeString(feed.Title),
+		html.EscapeString(entry.URL),
+		html.EscapeString(entry.Title),
+	)
 }
