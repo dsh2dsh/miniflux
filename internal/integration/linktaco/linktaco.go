@@ -13,7 +13,7 @@ import (
 	"net/http"
 	"strings"
 
-	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/integration/client"
 )
 
 const (
@@ -106,7 +106,7 @@ func (c *Client) CreateBookmark(ctx context.Context, entryURL, entryTitle,
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Authorization", "Bearer "+c.apiToken)
 
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("linktaco: unable to send request: %w", err)
 	}

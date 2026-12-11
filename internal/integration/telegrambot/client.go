@@ -12,7 +12,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/integration/client"
 )
 
 const (
@@ -49,7 +49,7 @@ func (c *Client) GetMe(ctx context.Context) (*User, error) {
 	}
 
 	request.Header.Set("Accept", "application/json")
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("telegram: unable to send request: %w", err)
 	}
@@ -88,7 +88,7 @@ func (c *Client) SendMessage(ctx context.Context, message *MessageRequest) (*Mes
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("telegram: unable to send request: %w", err)
 	}

@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"strings"
 
-	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/integration/client"
 	"miniflux.app/v2/internal/urllib"
 )
 
@@ -43,7 +43,7 @@ func (c *Client) CreateBookmark(ctx context.Context, entryURL,
 	}
 
 	request.AddCookie(&http.Cookie{Name: "betula-token", Value: c.token})
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("betula: unable to send request: %w", err)
 	}

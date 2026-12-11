@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/integration/client"
 )
 
 type Client struct {
@@ -39,7 +39,7 @@ func (c *Client) AddURL(ctx context.Context, entryURL, entryTitle string) error 
 	}
 
 	request.SetBasicAuth(c.username, c.password)
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("instapaper: unable to send request: %w", err)
 	}

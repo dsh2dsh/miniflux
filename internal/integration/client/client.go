@@ -11,6 +11,15 @@ import (
 	"miniflux.app/v2/internal/reader/fetcher"
 )
 
+func Do(req *http.Request) (*fetcher.ResponseHandler, error) {
+	return fetcher.Do(req, fetcher.WithIntegrationDefaults())
+}
+
+func Request(ctx context.Context, requestURL string,
+) (*fetcher.ResponseHandler, error) {
+	return fetcher.Request(ctx, requestURL, fetcher.WithIntegrationDefaults())
+}
+
 // requestBuilder builds and executes HTTP requests with the builder pattern.
 type requestBuilder struct {
 	err      error
@@ -86,5 +95,5 @@ func (r *requestBuilder) Do(ctx context.Context) (*fetcher.ResponseHandler,
 			req.Header.Add(key, value)
 		}
 	}
-	return fetcher.Do(req, fetcher.WithIntegrationDefaults())
+	return Do(req)
 }

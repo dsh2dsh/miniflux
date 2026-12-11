@@ -11,7 +11,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/integration/client"
 )
 
 const defaultAPIBaseURL = "https://api.pinboard.in/v1"
@@ -63,7 +63,7 @@ func (c *Client) CreateBookmark(ctx context.Context, entryURL, entryTitle,
 		return fmt.Errorf("pinboard: unable to create request: %w", err)
 	}
 
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("pinboard: unable to send request: %w", withoutURL(err))
 	}
@@ -96,7 +96,7 @@ func (c *Client) getBookmark(ctx context.Context, entryURL string) (*Post,
 		return nil, fmt.Errorf("pinboard: unable to create request: %w", err)
 	}
 
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("pinboard: unable fetch bookmark: %w", withoutURL(err))
 	}

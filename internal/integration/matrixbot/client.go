@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"miniflux.app/v2/internal/crypto"
-	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/integration/client"
 	"miniflux.app/v2/internal/version"
 )
 
@@ -40,7 +40,7 @@ func (c *Client) DiscoverEndpoints(ctx context.Context,
 	}
 
 	request.Header.Set("Accept", "application/json")
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("matrix: unable to send request: %w", err)
 	}
@@ -92,7 +92,7 @@ func (c *Client) Login(ctx context.Context, homeServerURL, matrixUsername,
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "application/json")
 
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("matrix: unable to send request: %w", err)
 	}
@@ -129,7 +129,7 @@ func (c *Client) Logout(ctx context.Context, homeServerURL, accessToken string) 
 	request.Header.Set("User-Agent", "Miniflux/"+version.Version)
 	request.Header.Set("Authorization", "Bearer "+accessToken)
 
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("matrix: unable to send request: %w", err)
 	}
@@ -173,7 +173,7 @@ func (c *Client) SendFormattedTextMessage(ctx context.Context, homeServerURL,
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("Authorization", "Bearer "+accessToken)
 
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("matrix: unable to send request: %w", err)
 	}

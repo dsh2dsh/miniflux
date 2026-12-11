@@ -13,8 +13,8 @@ import (
 	"net/url"
 
 	"miniflux.app/v2/internal/config"
+	"miniflux.app/v2/internal/integration/client"
 	"miniflux.app/v2/internal/model"
-	"miniflux.app/v2/internal/reader/fetcher"
 )
 
 const defaultNtfyURL = "https://ntfy.sh"
@@ -106,7 +106,7 @@ func (c *Client) makeRequest(ctx context.Context, payload any) error {
 		request.SetBasicAuth(c.ntfyUsername, c.ntfyPassword)
 	}
 
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("ntfy: unable to send request: %w", err)
 	}

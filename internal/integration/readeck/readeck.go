@@ -13,7 +13,7 @@ import (
 	"net/http"
 	"strings"
 
-	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/integration/client"
 	"miniflux.app/v2/internal/urllib"
 )
 
@@ -142,7 +142,7 @@ func (c *Client) CreateBookmark(ctx context.Context, entryURL, entryTitle,
 
 	request.Header.Set("Authorization", "Bearer "+c.apiKey)
 
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("readeck: unable to send request: %w", err)
 	}

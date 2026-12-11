@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"net/url"
 
-	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/integration/client"
 )
 
 // See https://docs.google.com/document/d/1Nsv52MvSjbLb2PCpHlat0gkzw0EvtSgpKHu4mk0MnrA/edit?tab=t.0
@@ -22,8 +22,7 @@ func NewClient() *Client {
 
 func (c *Client) SendURL(ctx context.Context, entryURL string) error {
 	requestURL := "https://web.archive.org/save/" + url.QueryEscape(entryURL) + "?" + options
-	response, err := fetcher.Request(ctx, requestURL,
-		fetcher.WithIntegrationDefaults())
+	response, err := client.Request(ctx, requestURL)
 	if err != nil {
 		return fmt.Errorf("archiveorg: unable to send request: %w", err)
 	}

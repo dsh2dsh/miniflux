@@ -14,8 +14,8 @@ import (
 	"net/http"
 	"strings"
 
+	"miniflux.app/v2/internal/integration/client"
 	"miniflux.app/v2/internal/model"
-	"miniflux.app/v2/internal/reader/fetcher"
 )
 
 const defaultPushoverURL = "https://api.pushover.net"
@@ -116,7 +116,7 @@ func (c *Client) makeRequest(ctx context.Context, payload *message) error {
 	}
 
 	req.Header.Add("Content-Type", "application/json")
-	resp, err := fetcher.Do(req, fetcher.WithIntegrationDefaults())
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("pushover: unable to send request: %w", err)
 	}

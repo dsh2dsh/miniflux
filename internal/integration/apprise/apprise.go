@@ -12,8 +12,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"miniflux.app/v2/internal/integration/client"
 	"miniflux.app/v2/internal/model"
-	"miniflux.app/v2/internal/reader/fetcher"
 	"miniflux.app/v2/internal/urllib"
 )
 
@@ -64,7 +64,7 @@ func (c *Client) SendNotification(ctx context.Context, feed *model.Feed,
 			slog.String("entry_url", entry.URL),
 		)
 
-		response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+		response, err := client.Do(request)
 		if err != nil {
 			return fmt.Errorf("apprise: unable to send request: %w", err)
 		}

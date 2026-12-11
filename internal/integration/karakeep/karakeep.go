@@ -13,7 +13,7 @@ import (
 	"net/http"
 	"strings"
 
-	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/integration/client"
 )
 
 type Client struct {
@@ -85,7 +85,7 @@ func (c *Client) attachTags(ctx context.Context, entryID string) error {
 	tagRequest.Header.Set("Authorization", "Bearer "+c.apiToken)
 	tagRequest.Header.Set("Content-Type", "application/json")
 
-	tagResponse, err := fetcher.Do(tagRequest, fetcher.WithIntegrationDefaults())
+	tagResponse, err := client.Do(tagRequest)
 	if err != nil {
 		return fmt.Errorf("karakeep: unable to send tag request: %w", err)
 	}
@@ -129,7 +129,7 @@ func (c *Client) SaveURL(ctx context.Context, entryURL string) error {
 	req.Header.Set("Authorization", "Bearer "+c.apiToken)
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := fetcher.Do(req, fetcher.WithIntegrationDefaults())
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("integration/karakeep: unable to send request: %w", err)
 	}

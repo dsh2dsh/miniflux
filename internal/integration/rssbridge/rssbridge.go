@@ -13,7 +13,7 @@ import (
 	"net/url"
 	"strings"
 
-	"miniflux.app/v2/internal/reader/fetcher"
+	"miniflux.app/v2/internal/integration/client"
 )
 
 type Bridge struct {
@@ -50,7 +50,7 @@ func DetectBridges(ctx context.Context, rssBridgeURL, rssBridgeToken,
 		return nil, fmt.Errorf("rssbridge: unable to create request: %w", err)
 	}
 
-	response, err := fetcher.Do(request, fetcher.WithIntegrationDefaults())
+	response, err := client.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("rssbridge: unable to execute request: %w", err)
 	}
