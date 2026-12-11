@@ -22,6 +22,8 @@ github.com/dsh2dsh/gofeed/v2 v2.8.4 h1:kcIp8UYLV82Vpoi48adG2ZRUrFBfUXp+jy//BYBxn
 github.com/dsh2dsh/gofeed/v2 v2.8.4/go.mod h1:yl9jBwMP7xYhQI86dvcnid11OCgL+kJwokF2h+A/tso=
 github.com/dsh2dsh/gofeed/v2 v2.9.0 h1:ZeFxl0khNVdIS4HzgTrqY0MJTkL3UHeAVS9kfhWcz/0=
 github.com/dsh2dsh/gofeed/v2 v2.9.0/go.mod h1:CyZzFjw/Uhfru+RT+5bNkR3W6N+JqiwyctCnS2oLdMg=
+github.com/dsh2dsh/gofeed/v2 v2.9.1 h1:G/lmSBMFAcOvCkS4gC1glQYJfMXxNiGO3m8Sg/+ggxE=
+github.com/dsh2dsh/gofeed/v2 v2.9.1/go.mod h1:CyZzFjw/Uhfru+RT+5bNkR3W6N+JqiwyctCnS2oLdMg=
 github.com/dsh2dsh/goxpp/v2 v2.2.0 h1:jFopC8Vlz8D0nczcVkIxdU7jPedLPcSt9yrEKy8g2LI=
 github.com/dsh2dsh/goxpp/v2 v2.2.0/go.mod h1:QeGQUoJapyD9AcBaUyGgyIrqyFqy0YoquDjRQciwLIs=
 github.com/dsh2dsh/goxpp/v2 v2.3.0 h1:z1GoX2GhPXLT8vypa+FTfBfV4rjrx4/sv0tsldd+7WU=
