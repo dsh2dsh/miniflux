@@ -159,11 +159,12 @@ WHERE user_id = $1`, userID)
 func (self *Storage) WebAuthnSaveLogin(ctx context.Context, handle []byte,
 	credential *webauthn.Credential,
 ) error {
+	// OR so a concurrent login with the same passkey can't clear the flag.
 	_, err := self.db.Exec(ctx, `
 UPDATE webauthn_credentials
    SET last_seen_on = NOW(),
        sign_count = $2,
-       clone_warning = $3,
+       clone_warning = webauthn_credentials.clone_warning OR $3,
        backup_eligible = $4,
        backup_state = $5
  WHERE handle = $1`,
