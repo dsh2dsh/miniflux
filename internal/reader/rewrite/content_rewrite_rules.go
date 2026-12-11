@@ -39,6 +39,7 @@ var domainRules = map[string][]rule{
 	"explainxkcd.com":       addImageTitleRules,
 	"framatube.org":         {{name: "nl2br"}, {name: "convert_text_link"}},
 	"happletea.com":         addImageTitleRules,
+	"heise.de":              {{name: "use_noscript_figure_images"}},
 
 	"ilpost.it": {
 		{
