@@ -22,8 +22,7 @@ type bundles struct {
 	hashes  map[string]string
 }
 
-func (self *bundles) Generate(ctx context.Context, fs fs.ReadFileFS,
-	manifest []byte,
+func (self *bundles) Generate(ctx context.Context, fs fs.FS, manifest []byte,
 ) error {
 	bundleFiles, err := self.unmarshalManifest(manifest)
 	if err != nil || len(bundleFiles) == 0 {
@@ -37,18 +36,13 @@ func (self *bundles) Generate(ctx context.Context, fs fs.ReadFileFS,
 		var buffer bytes.Buffer
 		zw := gzip.NewWriter(&buffer)
 
-		for _, srcFile := range srcFiles {
-			if ctx.Err() != nil {
-				return fmt.Errorf("break loop over bundle files (before: %q): %w",
-					srcFile, context.Cause(ctx))
-			}
-			if err := self.copyFile(zw, fs, srcFile); err != nil {
-				return err
-			}
+		if err := self.copyFiles(ctx, zw, fs, srcFiles); err != nil {
+			return fmt.Errorf("generating bundle from manifest: %s: %w",
+				bundleName, err)
 		}
 
 		if err := zw.Close(); err != nil {
-			return fmt.Errorf("closing compressor: %w", err)
+			return fmt.Errorf("closing compressor: %s: %w", bundleName, err)
 		}
 
 		hash := crypto.HashFromBytes(buffer.Bytes())
@@ -60,7 +54,22 @@ func (self *bundles) Generate(ctx context.Context, fs fs.ReadFileFS,
 	return nil
 }
 
-func (self *bundles) copyFile(dst io.Writer, fs fs.ReadFileFS, filename string,
+func (self *bundles) copyFiles(ctx context.Context, dst io.Writer, fs fs.FS,
+	filenames []string,
+) error {
+	for _, srcFile := range filenames {
+		if ctx.Err() != nil {
+			return fmt.Errorf("break loop over bundle files (before: %q): %w",
+				srcFile, context.Cause(ctx))
+		}
+		if err := self.copyFile(dst, fs, srcFile); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (self *bundles) copyFile(dst io.Writer, fs fs.FS, filename string,
 ) error {
 	f, err := fs.Open(filename)
 	if err != nil {
