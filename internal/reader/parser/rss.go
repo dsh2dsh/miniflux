@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dsh2dsh/gofeed/v2/options"
-	"github.com/dsh2dsh/gofeed/v2/rss"
+	"github.com/dsh2dsh/feedparsers/options"
+	"github.com/dsh2dsh/feedparsers/rss"
 
 	"miniflux.app/v2/internal/model"
 )
@@ -54,10 +54,10 @@ func (self *rssFeed) Feed(feedURL *url.URL, rssFeed *rss.Feed,
 func (self *rssFeed) language() string {
 	if self.rss.Language != "" {
 		return self.rss.Language
-	} else if self.rss.DublinCoreExt == nil {
+	} else if self.rss.DublinCore == nil {
 		return ""
 	}
-	return self.rss.DublinCoreExt.Language
+	return self.rss.DublinCore.Language
 }
 
 func (self *rssFeed) feedURL() *url.URL {
@@ -257,10 +257,10 @@ func (self *rssEntry) commentsURL() string {
 }
 
 func (self *rssEntry) readingTime() int {
-	if self.rss.ITunesExt == nil || self.rss.ITunesExt.Duration == "" {
+	if self.rss.ITunes == nil || self.rss.ITunes.Duration == "" {
 		return 0
 	}
-	duration := self.rss.ITunesExt.Duration
+	duration := self.rss.ITunes.Duration
 
 	n := strings.Count(duration, ":")
 	if n > 2 {
@@ -310,8 +310,8 @@ func (self *rssEntry) hashEntry() {
 }
 
 func (self *rssEntry) language() string {
-	if self.rss.DublinCoreExt == nil {
+	if self.rss.DublinCore == nil {
 		return ""
 	}
-	return self.rss.DublinCoreExt.Language
+	return self.rss.DublinCore.Language
 }

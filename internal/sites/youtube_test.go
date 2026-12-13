@@ -1,8 +1,8 @@
 package sites
 
 import (
-	"github.com/dsh2dsh/gofeed/v2/atom"
-	"github.com/dsh2dsh/gofeed/v2/ext"
+	"github.com/dsh2dsh/feedparsers/atom"
+	"github.com/dsh2dsh/feedparsers/ext"
 
 	"miniflux.app/v2/internal/model"
 )

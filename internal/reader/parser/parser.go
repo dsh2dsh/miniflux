@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/dsh2dsh/gofeed/v2"
+	"github.com/dsh2dsh/feedparsers"
 
 	"miniflux.app/v2/internal/model"
 )
@@ -23,12 +23,12 @@ func ParseBytes(urlStr string, b []byte) (feed *model.Feed, err error) {
 		return nil, fmt.Errorf("reader/parser: parse feed URL: %w", err)
 	}
 
-	switch gofeed.DetectFeedBytes(b) {
-	case gofeed.FeedTypeAtom:
+	switch feedparsers.DetectFeedBytes(b) {
+	case feedparsers.FeedTypeAtom:
 		feed, err = parseAtom(feedURL, b)
-	case gofeed.FeedTypeRSS:
+	case feedparsers.FeedTypeRSS:
 		feed, err = parseRSS(feedURL, b)
-	case gofeed.FeedTypeJSON:
+	case feedparsers.FeedTypeJSON:
 		feed, err = parseJSON(feedURL, b)
 	default:
 		return nil, ErrFeedFormatNotDetected

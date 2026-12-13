@@ -14,7 +14,7 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/dsh2dsh/gofeed/v2/atom"
+	"github.com/dsh2dsh/feedparsers/atom"
 
 	"miniflux.app/v2/internal/crypto"
 )

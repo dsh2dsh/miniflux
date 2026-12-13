@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/dsh2dsh/gofeed/v2/json"
+	"github.com/dsh2dsh/feedparsers/json"
 
 	"miniflux.app/v2/internal/model"
 )
