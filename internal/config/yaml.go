@@ -9,6 +9,8 @@ import (
 )
 
 type yamlOptions struct {
+	CustomCSS    []string              `yaml:"customCSS" validate:"dive,required"`
+	CustomJS     []string              `yaml:"customJS" validate:"dive,required"`
 	HostLimits   map[string]HostLimits `yaml:"host_limits" validate:"dive,keys,required,endkeys,required"`
 	PrivateHosts map[string][]string   `yaml:"privateHosts" validate:"dive,keys,required,ip|hostname_port,endkeys,dive,required,url"`
 	Proxies      []*Proxy              `yaml:"proxies" validate:"dive,required"`

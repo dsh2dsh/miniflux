@@ -15,6 +15,9 @@ import (
 	"strings"
 
 	"github.com/cespare/xxhash/v2"
+
+	"miniflux.app/v2/internal/config"
+	"miniflux.app/v2/internal/logging"
 )
 
 const binDir = "bin"
@@ -123,8 +126,14 @@ func GetBinaryFileChecksum(filename string) (string, error) {
 
 // GenerateStylesheetsBundles creates CSS bundles.
 func GenerateStylesheetsBundles(ctx context.Context) error {
-	slog.Info("generate css bundles")
+	log := logging.FromContext(ctx)
 	stylesheets = newBundles(".css")
+	if filenames := config.CustomCSS(); len(filenames) != 0 {
+		stylesheets.WithCustom("", config.Dir(), filenames)
+		log = log.With(slog.Any("custom", filenames))
+	}
+
+	log.Info("generate css bundles")
 	err := stylesheets.Generate(ctx, stylesheetFiles, stylesheetManifest)
 	if err != nil {
 		return fmt.Errorf("ui/static: generate bundles from css.json: %w", err)
@@ -142,8 +151,14 @@ func StylesheetNameExt(name string) string {
 
 // GenerateJavascriptBundles creates JS bundles.
 func GenerateJavascriptBundles(ctx context.Context) error {
-	slog.Info("generate js bundles")
+	log := logging.FromContext(ctx)
 	javascripts = newBundles(".js")
+	if filenames := config.CustomJS(); len(filenames) != 0 {
+		javascripts.WithCustom("app", config.Dir(), filenames)
+		log = log.With(slog.Any("custom", filenames))
+	}
+
+	log.Info("generate js bundles")
 	err := javascripts.Generate(ctx, javascriptFiles, javascriptManifest)
 	if err != nil {
 		return fmt.Errorf("ui/static: generate bundles from js.json: %w", err)

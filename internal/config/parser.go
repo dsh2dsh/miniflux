@@ -18,30 +18,38 @@ type Parser struct {
 // NewParser returns a new Parser.
 func NewParser() *Parser { return &Parser{opts: NewOptions()} }
 
-// ParseEnvironmentVariables loads configuration values from environment
-// variables.
-func (p *Parser) ParseEnvironmentVariables() (*options, error) {
-	if err := env.Parse(p.env()); err != nil {
-		return nil, fmt.Errorf("config: failed parse env vars: %w", err)
-	} else if err := p.opts.init(); err != nil {
-		return nil, fmt.Errorf("config: failed parse options: %w", err)
-	}
-	return p.opts, nil
+func (self *Parser) WithFilename(filename string) error {
+	return self.opts.WithFilename(filename)
 }
 
-func (p *Parser) env() *envOptions { return &p.opts.env }
+// ParseEnvironmentVariables loads configuration values from environment
+// variables.
+func (self *Parser) ParseEnvironmentVariables() (*options, error) {
+	if err := env.Parse(self.env()); err != nil {
+		return nil, fmt.Errorf("config: failed parse env vars: %w", err)
+	} else if err := self.opts.init(); err != nil {
+		return nil, fmt.Errorf("config: failed parse options: %w", err)
+	}
+	return self.opts, nil
+}
+
+func (self *Parser) env() *envOptions { return &self.opts.env }
 
 // ParseEnvFile loads configuration values from a local file and from
 // environment variables after that.
-func (p *Parser) ParseEnvFile(filename string) (*options, error) {
+func (self *Parser) ParseEnvFile(filename string) (*options, error) {
+	if err := self.WithFilename(filename); err != nil {
+		return nil, err
+	}
+
 	envMap, err := godotenv.Read(filename)
 	if err != nil {
 		return nil, fmt.Errorf("config: failed parse %q: %w", filename, err)
 	}
 
-	err = env.ParseWithOptions(p.env(), env.Options{Environment: envMap})
+	err = env.ParseWithOptions(self.env(), env.Options{Environment: envMap})
 	if err != nil {
 		return nil, fmt.Errorf("config: failed parse %q: %w", filename, err)
 	}
-	return p.ParseEnvironmentVariables()
+	return self.ParseEnvironmentVariables()
 }

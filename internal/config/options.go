@@ -10,6 +10,7 @@ import (
 	"maps"
 	"net/netip"
 	"net/url"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -29,6 +30,7 @@ var defaultUA = "Miniflux/dsh2dsh-" + version.Version +
 
 // options contains configuration options.
 type options struct {
+	dir  string
 	env  envOptions
 	yaml yamlOptions
 
@@ -244,45 +246,62 @@ func NewOptions() *options {
 	}
 }
 
-func (o *options) init() (err error) {
-	if o.env.Port != "" {
-		o.env.ListenAddr = ":" + o.env.Port
+func (self *options) WithFilename(filename string) error {
+	filename = filepath.Clean(filename)
+	if filepath.IsAbs(filename) {
+		self.dir = filepath.Dir(filename)
+		return nil
 	}
-	o.applyFileStrings()
 
-	if err := o.validate(); err != nil {
+	filename, err := filepath.Abs(filename)
+	if err != nil {
+		return fmt.Errorf("config: making abs config filename: %s: %w",
+			filename, err)
+	}
+
+	self.dir = filepath.Dir(filename)
+	return nil
+}
+
+func (self *options) init() (err error) {
+	if self.env.Port != "" {
+		self.env.ListenAddr = ":" + self.env.Port
+	}
+	self.applyFileStrings()
+
+	if err := self.validate(); err != nil {
 		return err
 	}
 
-	o.env.HttpClientMaxBodySize *= 1024 * 1024
-	o.env.MediaProxyResourceTypes = uniqStringList(o.env.MediaProxyResourceTypes)
+	self.env.HttpClientMaxBodySize *= 1024 * 1024
+	self.env.MediaProxyResourceTypes = uniqStringList(self.env.MediaProxyResourceTypes)
 
-	if err = o.applyPrivateKeys(); err != nil {
+	if err = self.applyPrivateKeys(); err != nil {
 		return err
 	}
-	o.makeTrustedProxies()
+	self.makeTrustedProxies()
 
-	o.env.BaseURL, o.root, err = parseBaseURL(o.env.BaseURL)
+	self.env.BaseURL, self.root, err = parseBaseURL(self.env.BaseURL)
 	if err != nil {
 		return err
 	}
 
-	o.basePath = o.root.EscapedPath()
-	o.root.Path = ""
-	o.rootURL = o.root.String()
+	self.basePath = self.root.EscapedPath()
+	self.root.Path = ""
+	self.rootURL = self.root.String()
 	return nil
 }
 
-func (o *options) validate() error {
-	for _, ref := range [...]any{&o.env, &o.yaml} {
+func (self *options) validate() error {
+	for _, ref := range [...]any{&self.env, &self.yaml} {
 		if err := ValidateStruct(ref); err != nil {
 			return err
 		}
 	}
 
-	invalidAuth := o.env.DisableLocalAuth &&
-		o.env.Oauth2Provider == "" && o.env.AuthProxyHeader == "" &&
-		!o.env.WebAuthn
+	invalidAuth := self.env.DisableLocalAuth &&
+		self.env.Oauth2Provider == "" && self.env.AuthProxyHeader == "" &&
+		!self.env.WebAuthn
 	if invalidAuth {
 		return errors.New("DISABLE_LOCAL_AUTH is enabled but none of OAUTH2_PROVIDER, AUTH_PROXY_HEADER, or WEBAUTHN is set. Please enable at least one authentication source")
 	}
@@ -308,18 +327,18 @@ func uniqStringList(items []string) []string {
 	return items
 }
 
-func (o *options) applyFileStrings() {
+func (self *options) applyFileStrings() {
 	opts := []struct {
 		From *string
 		To   *string
 	}{
-		{o.env.DatabaseURLFile, &o.env.DatabaseURL},
-		{o.env.AdminPasswordFile, &o.env.AdminPassword},
-		{o.env.AdminUsernameFile, &o.env.AdminUsername},
-		{o.env.MetricsPasswordFile, &o.env.MetricsPassword},
-		{o.env.MetricsUsernameFile, &o.env.MetricsUsername},
-		{o.env.Oauth2ClientIDFile, &o.env.Oauth2ClientID},
-		{o.env.Oauth2ClientSecretFile, &o.env.Oauth2ClientSecret},
+		{self.env.DatabaseURLFile, &self.env.DatabaseURL},
+		{self.env.AdminPasswordFile, &self.env.AdminPassword},
+		{self.env.AdminUsernameFile, &self.env.AdminUsername},
+		{self.env.MetricsPasswordFile, &self.env.MetricsPassword},
+		{self.env.MetricsUsernameFile, &self.env.MetricsUsername},
+		{self.env.Oauth2ClientIDFile, &self.env.Oauth2ClientID},
+		{self.env.Oauth2ClientSecretFile, &self.env.Oauth2ClientSecret},
 	}
 	for _, opt := range opts {
 		if opt.From != nil {
@@ -328,15 +347,15 @@ func (o *options) applyFileStrings() {
 	}
 }
 
-func (o *options) applyPrivateKeys() error {
+func (self *options) applyPrivateKeys() error {
 	opts := []struct {
 		From       string
 		To         *[]byte
 		Deprecated string
 	}{
 		{
-			From: o.env.MediaProxyPrivateKey,
-			To:   &o.mediaProxyPrivateKey,
+			From: self.env.MediaProxyPrivateKey,
+			To:   &self.mediaProxyPrivateKey,
 		},
 	}
 
@@ -354,16 +373,16 @@ func (o *options) applyPrivateKeys() error {
 	return nil
 }
 
-func (o *options) makeTrustedProxies() {
-	n := len(o.env.TrustedProxies)
+func (self *options) makeTrustedProxies() {
+	n := len(self.env.TrustedProxies)
 	if n == 0 {
-		o.trustedProxies = make(map[string]struct{})
+		self.trustedProxies = make(map[string]struct{})
 		return
 	}
 
-	o.trustedProxies = make(map[string]struct{}, n)
-	for _, ip := range o.env.TrustedProxies {
-		o.trustedProxies[ip] = struct{}{}
+	self.trustedProxies = make(map[string]struct{}, n)
+	for _, ip := range self.env.TrustedProxies {
+		self.trustedProxies[ip] = struct{}{}
 	}
 }
 
@@ -396,125 +415,125 @@ type Option struct {
 	Value any
 }
 
-func (o *options) sortedOptions(redactSecret bool) []Option {
+func (self *options) sortedOptions(redactSecret bool) []Option {
 	var clientProxyURLRedacted string
-	if o.env.HttpClientProxyURL != nil {
+	if self.env.HttpClientProxyURL != nil {
 		if redactSecret {
-			clientProxyURLRedacted = o.env.HttpClientProxyURL.Redacted()
+			clientProxyURLRedacted = self.env.HttpClientProxyURL.Redacted()
 		} else {
-			clientProxyURLRedacted = o.env.HttpClientProxyURL.String()
+			clientProxyURLRedacted = self.env.HttpClientProxyURL.String()
 		}
 	}
 
 	var clientProxyURLsRedacted string
-	if len(o.env.HttpClientProxies) > 0 {
-		proxyURLs := make([]string, len(o.env.HttpClientProxies))
-		for i, u := range o.env.HttpClientProxies {
+	if len(self.env.HttpClientProxies) > 0 {
+		proxyURLs := make([]string, len(self.env.HttpClientProxies))
+		for i, u := range self.env.HttpClientProxies {
 			proxyURLs[i] = u.Redacted()
 		}
 		clientProxyURLsRedacted = strings.Join(proxyURLs, ",")
 	}
 
 	var mediaProxyPrivateKeyValue string
-	if len(o.mediaProxyPrivateKey) > 0 {
+	if len(self.mediaProxyPrivateKey) > 0 {
 		mediaProxyPrivateKeyValue = "<binary-data>"
 	}
 
-	fetcherDenyNetworks := make([]string, len(o.env.FetcherDenyNetworks))
-	for i, p := range o.env.FetcherDenyNetworks {
+	fetcherDenyNetworks := make([]string, len(self.env.FetcherDenyNetworks))
+	for i, p := range self.env.FetcherDenyNetworks {
 		fetcherDenyNetworks[i] = p.String()
 	}
 
 	keyValues := map[string]any{
-		"ADMIN_API_KEY":                      secretValue(o.env.AdminAPIKey, redactSecret),
-		"ADMIN_PASSWORD":                     secretValue(o.env.AdminPassword, redactSecret),
-		"ADMIN_USERNAME":                     o.env.AdminUsername,
-		"AUTH_PROXY_HEADER":                  o.env.AuthProxyHeader,
-		"AUTH_PROXY_USER_CREATION":           o.env.AuthProxyUserCreation,
-		"BASE_PATH":                          o.basePath,
-		"BASE_URL":                           o.env.BaseURL,
-		"BATCH_SIZE":                         o.env.BatchSize,
-		"BLOCK_MARK_READ":                    o.env.BlockMarkRead,
-		"CERT_DOMAIN":                        o.env.CertDomain,
-		"CERT_FILE":                          o.env.CertFile,
-		"CLEANUP_ARCHIVE_BATCH_SIZE":         o.env.CleanupArchiveBatchSize,
-		"CLEANUP_ARCHIVE_READ_DAYS":          o.env.CleanupArchiveReadDays,
-		"CLEANUP_ARCHIVE_UNREAD_DAYS":        o.env.CleanupArchiveUnreadDays,
-		"CLEANUP_FREQUENCY_HOURS":            o.env.CleanupFrequencyHours,
-		"CLEANUP_INACTIVE_SESSIONS_DAYS":     o.env.CleanupInactiveSessionsDays,
-		"CLEANUP_REMOVE_SESSIONS_DAYS":       o.env.CleanupRemoveSessionsDays,
-		"CONNECTIONS_PER_SERVER":             o.env.ConnectionsPerServer,
-		"CREATE_ADMIN":                       o.env.CreateAdmin,
-		"DATABASE_CONNECTION_LIFETIME":       o.env.DatabaseConnectionLifetime,
-		"DATABASE_MAX_CONNS":                 o.env.DatabaseMaxConns,
-		"DATABASE_MIN_CONNS":                 o.env.DatabaseMinConns,
-		"DATABASE_URL":                       secretValue(o.env.DatabaseURL, redactSecret),
-		"DISABLE_API":                        o.env.DisableAPI,
-		"DISABLE_HSTS":                       o.env.DisableHSTS,
-		"DISABLE_HTTP_SERVICE":               o.env.DisableHttpService,
-		"DISABLE_LOCAL_AUTH":                 o.env.DisableLocalAuth,
-		"DISABLE_SCHEDULER_SERVICE":          o.env.DisableScheduler,
-		"FETCH_BILIBILI_WATCH_TIME":          o.env.FetchBilibiliWatchTime,
-		"FETCH_NEBULA_WATCH_TIME":            o.env.FetchNebulaWatchTime,
-		"FETCH_ODYSEE_WATCH_TIME":            o.env.FetchOdyseeWatchTime,
-		"FETCH_YOUTUBE_WATCH_TIME":           o.env.FetchYouTubeWatchTime,
-		"FETCHER_ALLOW_PRIVATE_HOSTS":        strings.Join(o.env.FetcherAllowPrivateHosts, ","),
-		"FETCHER_ALLOW_PRIVATE_NETWORKS":     o.env.FetcherAllowPrivateNets,
+		"ADMIN_API_KEY":                      secretValue(self.env.AdminAPIKey, redactSecret),
+		"ADMIN_PASSWORD":                     secretValue(self.env.AdminPassword, redactSecret),
+		"ADMIN_USERNAME":                     self.env.AdminUsername,
+		"AUTH_PROXY_HEADER":                  self.env.AuthProxyHeader,
+		"AUTH_PROXY_USER_CREATION":           self.env.AuthProxyUserCreation,
+		"BASE_PATH":                          self.basePath,
+		"BASE_URL":                           self.env.BaseURL,
+		"BATCH_SIZE":                         self.env.BatchSize,
+		"BLOCK_MARK_READ":                    self.env.BlockMarkRead,
+		"CERT_DOMAIN":                        self.env.CertDomain,
+		"CERT_FILE":                          self.env.CertFile,
+		"CLEANUP_ARCHIVE_BATCH_SIZE":         self.env.CleanupArchiveBatchSize,
+		"CLEANUP_ARCHIVE_READ_DAYS":          self.env.CleanupArchiveReadDays,
+		"CLEANUP_ARCHIVE_UNREAD_DAYS":        self.env.CleanupArchiveUnreadDays,
+		"CLEANUP_FREQUENCY_HOURS":            self.env.CleanupFrequencyHours,
+		"CLEANUP_INACTIVE_SESSIONS_DAYS":     self.env.CleanupInactiveSessionsDays,
+		"CLEANUP_REMOVE_SESSIONS_DAYS":       self.env.CleanupRemoveSessionsDays,
+		"CONNECTIONS_PER_SERVER":             self.env.ConnectionsPerServer,
+		"CREATE_ADMIN":                       self.env.CreateAdmin,
+		"DATABASE_CONNECTION_LIFETIME":       self.env.DatabaseConnectionLifetime,
+		"DATABASE_MAX_CONNS":                 self.env.DatabaseMaxConns,
+		"DATABASE_MIN_CONNS":                 self.env.DatabaseMinConns,
+		"DATABASE_URL":                       secretValue(self.env.DatabaseURL, redactSecret),
+		"DISABLE_API":                        self.env.DisableAPI,
+		"DISABLE_HSTS":                       self.env.DisableHSTS,
+		"DISABLE_HTTP_SERVICE":               self.env.DisableHttpService,
+		"DISABLE_LOCAL_AUTH":                 self.env.DisableLocalAuth,
+		"DISABLE_SCHEDULER_SERVICE":          self.env.DisableScheduler,
+		"FETCH_BILIBILI_WATCH_TIME":          self.env.FetchBilibiliWatchTime,
+		"FETCH_NEBULA_WATCH_TIME":            self.env.FetchNebulaWatchTime,
+		"FETCH_ODYSEE_WATCH_TIME":            self.env.FetchOdyseeWatchTime,
+		"FETCH_YOUTUBE_WATCH_TIME":           self.env.FetchYouTubeWatchTime,
+		"FETCHER_ALLOW_PRIVATE_HOSTS":        strings.Join(self.env.FetcherAllowPrivateHosts, ","),
+		"FETCHER_ALLOW_PRIVATE_NETWORKS":     self.env.FetcherAllowPrivateNets,
 		"FETCHER_DENY_NETWORKS":              strings.Join(fetcherDenyNetworks, ","),
-		"FILTER_ENTRY_MAX_AGE_DAYS":          o.env.FilterEntryMaxAgeDays,
-		"FORCE_REFRESH_INTERVAL":             o.env.ForceRefreshInterval,
-		"HTTPS":                              !o.env.DisableHSTS,
-		"HTTP_CLIENT_MAX_BODY_SIZE":          o.env.HttpClientMaxBodySize,
+		"FILTER_ENTRY_MAX_AGE_DAYS":          self.env.FilterEntryMaxAgeDays,
+		"FORCE_REFRESH_INTERVAL":             self.env.ForceRefreshInterval,
+		"HTTPS":                              !self.env.DisableHSTS,
+		"HTTP_CLIENT_MAX_BODY_SIZE":          self.env.HttpClientMaxBodySize,
 		"HTTP_CLIENT_PROXIES":                clientProxyURLsRedacted,
 		"HTTP_CLIENT_PROXY":                  clientProxyURLRedacted,
-		"HTTP_CLIENT_TIMEOUT":                o.env.HttpClientTimeout,
-		"HTTP_CLIENT_USER_AGENT":             o.env.HttpClientUserAgent,
-		"HTTP_SERVER_MAX_BODY_SIZE":          o.env.HttpServerMaxBodySize,
-		"HTTP_SERVER_TIMEOUT":                o.env.HttpServerTimeout,
-		"HTTP_SERVICE":                       !o.env.DisableHttpService,
-		"INVIDIOUS_INSTANCE":                 o.env.InvidiousInstance,
-		"KEY_FILE":                           o.env.CertKeyFile,
-		"LISTEN_ADDR":                        o.env.ListenAddr,
-		"LOG_DATE_TIME":                      o.env.LogDateTime,
-		"LOG_FILE":                           o.env.LogFile,
-		"LOG_FORMAT":                         o.env.LogFormat,
-		"LOG_LEVEL":                          o.env.LogLevel,
-		"MAINTENANCE_MESSAGE":                o.env.MaintenanceMessage,
-		"MAINTENANCE_MODE":                   o.env.MaintenanceMode,
-		"MEDIA_PROXY_CUSTOM_URL":             o.env.MediaProxyCustomURL,
-		"MEDIA_PROXY_HTTP_CLIENT_PROXY":      o.env.MediaProxyHTTPClientProxy,
-		"MEDIA_PROXY_HTTP_CLIENT_TIMEOUT":    o.env.MediaProxyHTTPClientTimeout,
-		"MEDIA_PROXY_MODE":                   o.env.MediaProxyMode,
+		"HTTP_CLIENT_TIMEOUT":                self.env.HttpClientTimeout,
+		"HTTP_CLIENT_USER_AGENT":             self.env.HttpClientUserAgent,
+		"HTTP_SERVER_MAX_BODY_SIZE":          self.env.HttpServerMaxBodySize,
+		"HTTP_SERVER_TIMEOUT":                self.env.HttpServerTimeout,
+		"HTTP_SERVICE":                       !self.env.DisableHttpService,
+		"INVIDIOUS_INSTANCE":                 self.env.InvidiousInstance,
+		"KEY_FILE":                           self.env.CertKeyFile,
+		"LISTEN_ADDR":                        self.env.ListenAddr,
+		"LOG_DATE_TIME":                      self.env.LogDateTime,
+		"LOG_FILE":                           self.env.LogFile,
+		"LOG_FORMAT":                         self.env.LogFormat,
+		"LOG_LEVEL":                          self.env.LogLevel,
+		"MAINTENANCE_MESSAGE":                self.env.MaintenanceMessage,
+		"MAINTENANCE_MODE":                   self.env.MaintenanceMode,
+		"MEDIA_PROXY_CUSTOM_URL":             self.env.MediaProxyCustomURL,
+		"MEDIA_PROXY_HTTP_CLIENT_PROXY":      self.env.MediaProxyHTTPClientProxy,
+		"MEDIA_PROXY_HTTP_CLIENT_TIMEOUT":    self.env.MediaProxyHTTPClientTimeout,
+		"MEDIA_PROXY_MODE":                   self.env.MediaProxyMode,
 		"MEDIA_PROXY_PRIVATE_KEY":            mediaProxyPrivateKeyValue,
-		"MEDIA_PROXY_RESOURCE_TYPES":         strings.Join(o.env.MediaProxyResourceTypes, ","),
-		"METRICS_ALLOWED_NETWORKS":           strings.Join(o.env.MetricsAllowedNetworks, ","),
-		"METRICS_COLLECTOR":                  o.env.MetricsCollector,
-		"METRICS_PASSWORD":                   secretValue(o.env.MetricsPassword, redactSecret),
-		"METRICS_REFRESH_INTERVAL":           o.env.MetricsRefreshInterval,
-		"METRICS_USERNAME":                   o.env.MetricsUsername,
-		"OAUTH2_ADDITIONAL_SCOPES":           strings.Join(o.env.Oauth2AdditionalScopes, ","),
-		"OAUTH2_CLIENT_ID":                   o.env.Oauth2ClientID,
-		"OAUTH2_CLIENT_SECRET":               secretValue(o.env.Oauth2ClientSecret, redactSecret),
-		"OAUTH2_OIDC_DISCOVERY_ENDPOINT":     o.env.OidcDiscoveryEndpoint,
-		"OAUTH2_OIDC_PROVIDER_NAME":          o.env.OidcProviderName,
-		"OAUTH2_PROVIDER":                    o.env.Oauth2Provider,
-		"OAUTH2_REDIRECT_URL":                o.env.Oauth2RedirectURL,
-		"OAUTH2_USER_CREATION":               o.env.Oauth2UserCreationAllowed,
-		"POLLING_FREQUENCY":                  o.env.PollingFrequency,
-		"POLLING_PARSING_ERROR_LIMIT":        o.env.PollingErrorLimit,
-		"PREFER_SITE_ICON":                   o.env.PreferSiteIcon,
-		"RATE_LIMIT_PER_SERVER":              o.env.RateLimitPerServer,
-		"ROOT_URL":                           o.rootURL,
-		"RUN_MIGRATIONS":                     o.env.RunMigrations,
-		"SCHEDULER_ROUND_ROBIN_MAX_INTERVAL": o.env.SchedulerRoundRobinMaxInterval,
-		"SCHEDULER_ROUND_ROBIN_MIN_INTERVAL": o.env.SchedulerRoundRobinMinInterval,
-		"SCHEDULER_SERVICE":                  !o.env.DisableScheduler,
-		"TRUSTED_PROXIES":                    strings.Join(o.env.TrustedProxies, ","),
-		"WATCHDOG":                           o.env.Watchdog,
-		"WEBAUTHN":                           o.env.WebAuthn,
-		"WORKER_POOL_SIZE":                   o.env.WorkerPoolSize,
-		"YOUTUBE_API_KEY":                    secretValue(o.env.YouTubeApiKey, redactSecret),
-		"YOUTUBE_EMBED_URL_OVERRIDE":         o.env.YouTubeEmbedUrlOverride.String(),
+		"MEDIA_PROXY_RESOURCE_TYPES":         strings.Join(self.env.MediaProxyResourceTypes, ","),
+		"METRICS_ALLOWED_NETWORKS":           strings.Join(self.env.MetricsAllowedNetworks, ","),
+		"METRICS_COLLECTOR":                  self.env.MetricsCollector,
+		"METRICS_PASSWORD":                   secretValue(self.env.MetricsPassword, redactSecret),
+		"METRICS_REFRESH_INTERVAL":           self.env.MetricsRefreshInterval,
+		"METRICS_USERNAME":                   self.env.MetricsUsername,
+		"OAUTH2_ADDITIONAL_SCOPES":           strings.Join(self.env.Oauth2AdditionalScopes, ","),
+		"OAUTH2_CLIENT_ID":                   self.env.Oauth2ClientID,
+		"OAUTH2_CLIENT_SECRET":               secretValue(self.env.Oauth2ClientSecret, redactSecret),
+		"OAUTH2_OIDC_DISCOVERY_ENDPOINT":     self.env.OidcDiscoveryEndpoint,
+		"OAUTH2_OIDC_PROVIDER_NAME":          self.env.OidcProviderName,
+		"OAUTH2_PROVIDER":                    self.env.Oauth2Provider,
+		"OAUTH2_REDIRECT_URL":                self.env.Oauth2RedirectURL,
+		"OAUTH2_USER_CREATION":               self.env.Oauth2UserCreationAllowed,
+		"POLLING_FREQUENCY":                  self.env.PollingFrequency,
+		"POLLING_PARSING_ERROR_LIMIT":        self.env.PollingErrorLimit,
+		"PREFER_SITE_ICON":                   self.env.PreferSiteIcon,
+		"RATE_LIMIT_PER_SERVER":              self.env.RateLimitPerServer,
+		"ROOT_URL":                           self.rootURL,
+		"RUN_MIGRATIONS":                     self.env.RunMigrations,
+		"SCHEDULER_ROUND_ROBIN_MAX_INTERVAL": self.env.SchedulerRoundRobinMaxInterval,
+		"SCHEDULER_ROUND_ROBIN_MIN_INTERVAL": self.env.SchedulerRoundRobinMinInterval,
+		"SCHEDULER_SERVICE":                  !self.env.DisableScheduler,
+		"TRUSTED_PROXIES":                    strings.Join(self.env.TrustedProxies, ","),
+		"WATCHDOG":                           self.env.Watchdog,
+		"WEBAUTHN":                           self.env.WebAuthn,
+		"WORKER_POOL_SIZE":                   self.env.WorkerPoolSize,
+		"YOUTUBE_API_KEY":                    secretValue(self.env.YouTubeApiKey, redactSecret),
+		"YOUTUBE_EMBED_URL_OVERRIDE":         self.env.YouTubeEmbedUrlOverride.String(),
 	}
 
 	sortedKeys := slices.Sorted(maps.Keys(keyValues))
@@ -532,13 +551,15 @@ func secretValue(value string, redactSecret bool) string {
 	return value
 }
 
-func (o *options) String() string {
+func (self *options) String() string {
 	var builder strings.Builder
-	for _, option := range o.sortedOptions(false) {
+	for _, option := range self.sortedOptions(false) {
 		fmt.Fprintf(&builder, "%s=%v\n", option.Key, option.Value)
 	}
 	return builder.String()
 }
+
+func Dir() string { return opts.dir }
 
 func FetcherAllowPrivateNetworks() bool {
 	return opts.env.FetcherAllowPrivateNets
@@ -994,3 +1015,6 @@ func FindProxy(id string) *Proxy {
 }
 
 func ClientProxy() *url.URL { return opts.env.HttpClientProxyURL }
+
+func CustomCSS() []string { return opts.yaml.CustomCSS }
+func CustomJS() []string  { return opts.yaml.CustomJS }

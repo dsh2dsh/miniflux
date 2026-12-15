@@ -385,6 +385,18 @@ This project is an opinionated fork of Miniflux.
   After, this proxy can be selected in a feed settings for fetching and/or
   scraping this feed.
 
+* Custom CSS and JS files
+
+  Custom CSS or JS files can be appended into CSS/JS bundles with configuration
+  like:
+
+  ``` yaml
+  customCSS: [ "custom.css" ]
+  customJS: [ "custom.js" ]
+  ```
+
+  Both options are array of file names relative to YAML config file name.
+
 ---
 
 Features

@@ -44,6 +44,8 @@ func WithYAMLFile(filename string) LoadOption {
 	return func(cfg *Parser) error {
 		if filename == "" {
 			return nil
+		} else if err := cfg.WithFilename(filename); err != nil {
+			return err
 		}
 
 		b, err := os.ReadFile(filename)
@@ -51,7 +53,7 @@ func WithYAMLFile(filename string) LoadOption {
 			return fmt.Errorf("config: reading %q: %w", filename, err)
 		}
 
-		if err := yaml.Load(b, &cfg.opts.yaml); err != nil {
+		if err := WithYAMLBytes(b)(cfg); err != nil {
 			return fmt.Errorf("config: parse yaml %q: %w", filename, err)
 		}
 		return nil

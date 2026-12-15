@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"miniflux.app/v2/internal/crypto"
@@ -18,8 +20,27 @@ func newBundles(ext string) *bundles { return &bundles{ext: ext} }
 type bundles struct {
 	ext string
 
+	customBundle string
+	customDir    string
+	customFiles  []string
+
 	bundles map[string][]byte
 	hashes  map[string]string
+}
+
+func (self *bundles) WithCustom(bundleName, dir string, files []string,
+) *bundles {
+	self.customBundle = bundleName
+	self.customDir = dir
+
+	if len(files) == 1 && filepath.IsAbs(files[0]) {
+		dir, file := filepath.Split(files[0])
+		self.customDir = dir
+		files = []string{file}
+	}
+
+	self.customFiles = files
+	return self
 }
 
 func (self *bundles) Generate(ctx context.Context, fs fs.FS, manifest []byte,
@@ -41,6 +62,11 @@ func (self *bundles) Generate(ctx context.Context, fs fs.FS, manifest []byte,
 				bundleName, err)
 		}
 
+		if err := self.copyCustomFiles(ctx, zw, bundleName); err != nil {
+			return fmt.Errorf("append custom files into bundle: %s: %w",
+				bundleName, err)
+		}
+
 		if err := zw.Close(); err != nil {
 			return fmt.Errorf("closing compressor: %s: %w", bundleName, err)
 		}
@@ -52,6 +78,18 @@ func (self *bundles) Generate(ctx context.Context, fs fs.FS, manifest []byte,
 		self.hashes[bundleName] = filename
 	}
 	return nil
+}
+
+func (self *bundles) unmarshalManifest(manifest []byte) (map[string][]string,
+	error,
+) {
+	var bundles map[string][]string
+	if err := json.Unmarshal(manifest, &bundles); err != nil {
+		return nil, fmt.Errorf("unmarshal manifest: %w", err)
+	} else if len(bundles) == 0 {
+		return nil, nil
+	}
+	return bundles, nil
 }
 
 func (self *bundles) copyFiles(ctx context.Context, dst io.Writer, fs fs.FS,
@@ -93,16 +131,22 @@ func (self *bundles) copyFile(dst io.Writer, fs fs.FS, filename string,
 	return nil
 }
 
-func (self *bundles) unmarshalManifest(manifest []byte) (map[string][]string,
-	error,
-) {
-	var bundles map[string][]string
-	if err := json.Unmarshal(manifest, &bundles); err != nil {
-		return nil, fmt.Errorf("unmarshal manifest: %w", err)
-	} else if len(bundles) == 0 {
-		return nil, nil
+func (self *bundles) copyCustomFiles(ctx context.Context, w io.Writer,
+	bundleName string,
+) error {
+	if len(self.customFiles) == 0 {
+		return nil
 	}
-	return bundles, nil
+
+	if self.customBundle != "" && self.customBundle != bundleName {
+		return nil
+	}
+
+	err := self.copyFiles(ctx, w, os.DirFS(self.customDir), self.customFiles)
+	if err != nil {
+		return fmt.Errorf("copy custom files from dir: %s: %w", self.customDir, err)
+	}
+	return nil
 }
 
 func (self *bundles) Bundle(filename string) []byte {
