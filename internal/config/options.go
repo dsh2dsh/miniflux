@@ -222,10 +222,16 @@ func NewOptions() *options {
 				netip.MustParsePrefix("100.64.0.0/10"),
 				// Azure WireServer IPv4
 				netip.MustParsePrefix("168.63.129.16/32"),
-				// Oracle Cloud metadata IPv4
-				netip.MustParsePrefix("192.0.0.192/32"),
+				// IETF protocol assignments (RFC 6890), includes Oracle Cloud metadata.
+				netip.MustParsePrefix("192.0.0.0/24"),
+				// Documentation (RFC 5737).
+				netip.MustParsePrefix("192.0.2.0/24"),
 				// benchmarking IPv4
 				netip.MustParsePrefix("198.18.0.0/15"),
+				// Documentation (RFC 5737).
+				netip.MustParsePrefix("198.51.100.0/24"),
+				// Documentation (RFC 5737).
+				netip.MustParsePrefix("203.0.113.0/24"),
 				// Reserved and limited broadcast (RFC 6890)
 				netip.MustParsePrefix("240.0.0.0/4"),
 				// Deprecated IPv4-compatible IPv6 addresses (RFC 4291)
@@ -233,6 +239,7 @@ func NewOptions() *options {
 				// Deprecated IPv4-translated IPv6 addresses (RFC 2765)
 				netip.MustParsePrefix("::ffff:0:0:0/96"),
 				netip.MustParsePrefix("100::/64"),      // Discard-only (RFC 6666)
+				netip.MustParsePrefix("2001::/32"),     // Teredo (RFC 4380).
 				netip.MustParsePrefix("2001:2::/48"),   // Benchmarking (RFC 5180)
 				netip.MustParsePrefix("2001:db8::/32"), // Documentation (RFC 3849)
 				netip.MustParsePrefix("3fff::/20"),     // Documentation (RFC 9637)
