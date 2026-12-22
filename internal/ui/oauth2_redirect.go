@@ -45,11 +45,20 @@ func (h *handler) oauth2Redirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sessionData := model.SessionData{
-		OAuth2State:        auth.State(),
-		OAuth2CodeVerifier: auth.CodeVerifier(),
+	data, err := sessionDataFromCookie(r, h.secureCookie)
+	switch {
+	case err != nil:
+		log.Error("OAuth2: Unable load session from cookie",
+			slog.Any("error", err))
+		fallthrough
+	case data == nil:
+		data = new(*publicSession.Data)
 	}
-	if err := h.setSessionDataCookie(w, &sessionData); err != nil {
+
+	data.OAuth2State = auth.State()
+	data.OAuth2CodeVerifier = auth.CodeVerifier()
+
+	if err := h.setSessionDataCookie(w, data); err != nil {
 		log.Error("Unable to set OAuth2 session cookie", slog.Any("error", err))
 		h.redirect(w, r, "login")
 		return

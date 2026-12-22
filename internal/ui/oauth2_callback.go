@@ -200,7 +200,6 @@ func (h *handler) oauth2Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.SetCookie(w, cookie.ExpiredSessionData())
 	http.SetCookie(w, cookie.NewSession(s.ID))
-	h.redirect(w, r, user.DefaultHomePage)
+	h.redirectHome(w, r, user)
 }

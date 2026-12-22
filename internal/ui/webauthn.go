@@ -154,11 +154,20 @@ func (h *handler) beginLogin(w http.ResponseWriter, r *http.Request,
 		return nil, response.WrapServerError(err)
 	}
 
-	sessionCookie := model.SessionData{
-		Redirect:            request.URI(r),
-		WebAuthnSessionData: model.WebAuthnSession{SessionData: sessionData},
+	data, err := sessionDataFromCookie(r, h.secureCookie)
+	switch {
+	case err != nil:
+		logging.FromContext(r.Context()).Error(
+			"WebAuthn: Unable load session from cookie",
+			slog.Any("error", err))
+		fallthrough
+	case data == nil:
+		data = new(*publicSession.Data)
 	}
-	if err := h.setSessionDataCookie(w, &sessionCookie); err != nil {
+
+	data.WebAuthnSessionData = model.WebAuthnSession{SessionData: sessionData}
+
+	if err := h.setSessionDataCookie(w, data); err != nil {
 		return nil, response.WrapServerError(err)
 	}
 	return assertion, nil
