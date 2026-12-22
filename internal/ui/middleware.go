@@ -97,7 +97,14 @@ func (m *middleware) handleUserSession(next http.Handler, redirect bool,
 func (m *middleware) redirectToLogin(w http.ResponseWriter, r *http.Request) {
 	log := logging.FromContext(r.Context())
 	redirect := request.URI(r)
-	log.Debug("After login redirect to", slog.String("uri", redirect))
+	if r.Method == http.MethodGet {
+		log.Debug("After login redirect to", slog.String("uri", redirect))
+	} else {
+		log.Debug("Skip redirect after login, because not GET",
+			slog.String("method", r.Method),
+			slog.String("uri", redirect))
+		redirect = ""
+	}
 
 	data := *publicSession.Data
 	data.Redirect = redirect
