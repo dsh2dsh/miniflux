@@ -49,6 +49,7 @@ var (
 		"itms-apps",
 		"itms",
 		"magnet",
+		"nano",
 		"news",
 		"nntp",
 		"rtmp",

@@ -352,6 +352,11 @@ func TestSanitizeContent(t *testing.T) {
 			expected: `<p>This link is <a href="mailto:jsmith@example.com?subject=A%20Test&amp;body=My%20idea%20is%3A%20%0A" target="_blank" rel="nofollow noreferrer noopener">valid</a></p>`,
 		},
 		{
+			name:     "nano",
+			input:    `<p>This link is <a href="nano:nano_3wm37qz19zhei7nzscjcopbrbnnachs4p1gnwo5oroi3qonw6inwgoeuufdp?amount=1000">valid</a></p>`,
+			expected: `<p>This link is <a href="nano:nano_3wm37qz19zhei7nzscjcopbrbnnachs4p1gnwo5oroi3qonw6inwgoeuufdp?amount=1000" target="_blank" rel="nofollow noreferrer noopener">valid</a></p>`,
+		},
+		{
 			name:     "news scheme",
 			input:    `<p>This link is <a href="news://news.server.example/*">valid</a></p>`,
 			expected: `<p>This link is <a href="news://news.server.example/*" target="_blank" rel="nofollow noreferrer noopener">valid</a></p>`,
