@@ -1560,7 +1560,7 @@ func (self *TestSuite) TestFlushHistoryEndpoint(t *testing.T) {
 }
 
 func (self *TestSuite) TestImportEntries(t *testing.T) {
-	_, feedURL := self.createFeedURL(t, "/empty.xml")
+	feedID, feedURL := self.createFeedURL(t, "/empty.xml")
 
 	entry := model.ExternalEntry{
 		URL:     "https://example.org/imported-entry",
@@ -1601,6 +1601,21 @@ func (self *TestSuite) TestImportEntries(t *testing.T) {
 	assert.Equal(t, firstID, res.Entries[0].ID)
 	assert.Equal(t, model.EntryStatusRead, res.Entries[0].Status)
 	assert.True(t, res.Entries[0].Starred)
+
+	entries := self.feedEntries(t, feedID)
+	require.NotEmpty(t, entries)
+
+	i := slices.IndexFunc(entries, func(e *model.Entry) bool {
+		return e.ID == firstID
+	})
+	require.NotEqual(t, -1, i,
+		"Imported entry %d not found in feed entries", firstID)
+
+	imported := entries[i]
+	assert.Equal(t, entry.Status, imported.Status,
+		"Unexpected imported entry status from the DB")
+	assert.Equal(t, entry.Starred, imported.Starred,
+		"Unexpected imported entry starred from the DB")
 }
 
 func (self *TestSuite) TestRefreshRemovedEntry(t *testing.T) {
