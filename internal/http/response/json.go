@@ -7,8 +7,6 @@ import (
 
 const applicationJSON = "application/json"
 
-var defaultMarshalOptions = [...]json.Options{json.OmitZeroStructFields(true)}
-
 type ResponseJSON struct {
 	opts []json.Options
 }
@@ -34,12 +32,7 @@ func (self ResponseJSON) HandlerFunc[T any](
 func (self ResponseJSON) Marshal(w http.ResponseWriter, r *http.Request, v any,
 	opts ...Option,
 ) {
-	marshalOptions := self.opts
-	if marshalOptions == nil {
-		marshalOptions = defaultMarshalOptions[:]
-	}
-
-	b, err := json.Marshal(v, marshalOptions...)
+	b, err := json.Marshal(v, self.opts...)
 	if err != nil {
 		ServerErrorJSON(w, r, err)
 		return

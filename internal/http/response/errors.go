@@ -82,7 +82,7 @@ func (self *Error) MarshalJSON() ([]byte, error) {
 		ErrorMessage: self.Error(),
 	}
 
-	b, err := json.Marshal(&e, defaultMarshalOptions[:]...)
+	b, err := json.Marshal(&e)
 	if err != nil {
 		return nil, fmt.Errorf("http/response: marshal error: %w", err)
 	}

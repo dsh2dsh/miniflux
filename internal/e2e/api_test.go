@@ -1616,6 +1616,8 @@ func (self *TestSuite) TestImportEntries(t *testing.T) {
 		"Unexpected imported entry status from the DB")
 	assert.Equal(t, entry.Starred, imported.Starred,
 		"Unexpected imported entry starred from the DB")
+	assert.NotNil(t, imported.Tags,
+		"Expected imported entry tags to be an empty array")
 }
 
 func (self *TestSuite) TestRefreshRemovedEntry(t *testing.T) {
