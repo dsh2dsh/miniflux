@@ -116,7 +116,7 @@ var (
 		"_branch_referrer",
 
 		// Readwise
-		"__readwiseLocation",
+		"__readwiselocation",
 	}
 
 	// Outbound tracking parameters are appending the website's url to outbound links.
