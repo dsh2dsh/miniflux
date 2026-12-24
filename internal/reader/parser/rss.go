@@ -92,6 +92,11 @@ func (self *rssFeed) iconURL() string {
 		return ""
 	}
 
+	iconURL := strings.TrimSpace(img.URL)
+	if iconURL == "" {
+		return ""
+	}
+
 	u, err := url.Parse(img.URL)
 	if err != nil || u.IsAbs() {
 		return img.URL

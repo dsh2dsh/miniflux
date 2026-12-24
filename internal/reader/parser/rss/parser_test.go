@@ -227,7 +227,7 @@ func TestParseFeedImageURLWithSurroundingWhitespace(t *testing.T) {
 		</channel>
 		</rss>`
 
-	feed, err := Parse("https://example.org/", bytes.NewReader([]byte(data)))
+	feed, err := parser.ParseBytes("https://example.org/", []byte(data))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,12 +245,12 @@ func TestParseFeedImageWithoutURL(t *testing.T) {
 			<link>https://example.org/</link>
 			<image>
 				<title>Example</title>
-				<link>https://example.org/</link>
+				<link>https://example.org/icon.png</link>
 			</image>
 		</channel>
 		</rss>`
 
-	feed, err := Parse("https://example.org/", bytes.NewReader([]byte(data)))
+	feed, err := parser.ParseBytes("https://example.org/", []byte(data))
 	if err != nil {
 		t.Fatal(err)
 	}
