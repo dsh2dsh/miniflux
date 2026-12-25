@@ -18,8 +18,8 @@ github.com/dsh2dsh/bluemonday/v2 v2.5.0 h1:AY8Lyxd7poNp0H8NlPvasku+Wn3W7B/U0F5lY
 github.com/dsh2dsh/bluemonday/v2 v2.5.0/go.mod h1:c67Hy15SdPxtL/npfEpNV4VtXIheA9qE1WGfnLo7XPI=
 github.com/dsh2dsh/expx-dotenv v1.4.0 h1:GLDENXzl79jsPLUemIVzSc7SrhJonAM8enTxe60D7ds=
 github.com/dsh2dsh/expx-dotenv v1.4.0/go.mod h1:GBgZKlYrqEnUetmP2NMnKj7lVc1TTQIOV0wQbGQrxmA=
-github.com/dsh2dsh/feedparsers v0.10.0 h1:RO4Yn+UB4heatDcbQK9euAVu2xMQYypBmuGeyAJFBp4=
-github.com/dsh2dsh/feedparsers v0.10.0/go.mod h1:tTggNDnLaPeXi7vkSokEEbvnjC4ycrtljFWvsyk0P/A=
+github.com/dsh2dsh/feedparsers v0.10.1 h1:ej0OkUA+0F/4K+LhrHdNCW5vjtzMCfmzdwObP1XsJFk=
+github.com/dsh2dsh/feedparsers v0.10.1/go.mod h1:tTggNDnLaPeXi7vkSokEEbvnjC4ycrtljFWvsyk0P/A=
 github.com/dsh2dsh/goxpp/v2 v2.3.0 h1:z1GoX2GhPXLT8vypa+FTfBfV4rjrx4/sv0tsldd+7WU=
 github.com/dsh2dsh/goxpp/v2 v2.3.0/go.mod h1:QeGQUoJapyD9AcBaUyGgyIrqyFqy0YoquDjRQciwLIs=
 github.com/fxamacker/cbor/v2 v2.9.4 h1:xwjVlxEMR3S605oUlgBjKLTTeGFciYPGYCtF/35LKGo=
