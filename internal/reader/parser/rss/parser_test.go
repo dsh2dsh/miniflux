@@ -2041,3 +2041,30 @@ func TestParseItemWithoutDublinCoreLanguage(t *testing.T) {
 	require.NotEmpty(t, feed.Entries)
 	assert.Equal(t, "en-us", feed.Entries[0].Language())
 }
+
+func TestParseMultilineDate(t *testing.T) {
+	data := `
+<?xml version="1.0" encoding="UTF-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns="http://purl.org/rss/1.0/">
+  <channel>
+    <title>Latest News from Science Magazine</title>
+  </channel>
+  <item>
+    <title><![CDATA[AI medical advice can turn dangerous when patients push back]]></title>
+    <dc:date>2026-12-24
+T02:00:00
+Z</dc:date>
+  </item>
+</rdf:RDF>`
+
+	feed, err := parser.ParseBytes(
+		"https://www.science.org/rss/news_current.xml", []byte(data))
+	require.NoError(t, err)
+	require.NotNil(t, feed)
+
+	require.Len(t, feed.Entries, 1)
+	item := feed.Entries[0]
+
+	want := time.Date(2026, 12, 24, 0o2, 0, 0, 0, time.UTC)
+	assert.Equal(t, want, item.Date)
+}
