@@ -85,6 +85,7 @@ func init() {
 	p.AddTargetBlankToFullyQualifiedLinks(true)
 	p.AllowDataURIImages()
 	p.AllowURLSchemes(allowSchemes...)
+	p.AutoClose(true)
 	p.RequireNoReferrerOnLinks(true)
 
 	p.AllowAttrs("id").DeleteFromGlobally()
