@@ -14,8 +14,8 @@ github.com/coreos/go-oidc/v3 v3.22.0 h1:y8M77qLxyngarwgF2GyM8BNksxlcvofh5o/47cZN
 github.com/coreos/go-oidc/v3 v3.22.0/go.mod h1:hXahH/nlbP1Mi2E5FvVsIQVa6ZM2UlLSDizduhbtoDw=
 github.com/cpuguy83/go-md2man/v2 v2.0.6/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
-github.com/dsh2dsh/bluemonday/v2 v2.5.0 h1:AY8Lyxd7poNp0H8NlPvasku+Wn3W7B/U0F5lYWZiOhk=
-github.com/dsh2dsh/bluemonday/v2 v2.5.0/go.mod h1:c67Hy15SdPxtL/npfEpNV4VtXIheA9qE1WGfnLo7XPI=
+github.com/dsh2dsh/bluemonday/v2 v2.6.0 h1:nttUjCw3fljxSMt2HIykIEVq/NR0GHtJy7amki+Zv+E=
+github.com/dsh2dsh/bluemonday/v2 v2.6.0/go.mod h1:8FOuej8/BnrtwZm2wXW6LgWj8pd4GgMiEazPCyJC4Uc=
 github.com/dsh2dsh/expx-dotenv v1.4.0 h1:GLDENXzl79jsPLUemIVzSc7SrhJonAM8enTxe60D7ds=
 github.com/dsh2dsh/expx-dotenv v1.4.0/go.mod h1:GBgZKlYrqEnUetmP2NMnKj7lVc1TTQIOV0wQbGQrxmA=
 github.com/dsh2dsh/feedparsers v0.10.1 h1:ej0OkUA+0F/4K+LhrHdNCW5vjtzMCfmzdwObP1XsJFk=
