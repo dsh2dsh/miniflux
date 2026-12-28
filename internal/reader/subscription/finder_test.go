@@ -4,13 +4,18 @@
 package subscription
 
 import (
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"miniflux.app/v2/internal/config"
 	"miniflux.app/v2/internal/logging"
+	"miniflux.app/v2/internal/reader/fetcher"
 )
 
 func TestFindYoutubeFeed(t *testing.T) {
@@ -523,4 +528,43 @@ func TestFindGitHubFeed(t *testing.T) {
 				tt.websiteURL)
 		})
 	}
+}
+
+func TestFindSubscriptionsWithRelativeFeedURLAfterRedirect(t *testing.T) {
+	if testing.Verbose() {
+		slog.SetLogLoggerLevel(slog.LevelDebug)
+	}
+
+	t.Setenv("CONNECTIONS_PER_SERVER", "0")
+	t.Setenv("FETCHER_ALLOW_PRIVATE_NETWORKS", "1")
+	t.Setenv("RATE_LIMIT_PER_SERVER", "0")
+	require.NoError(t, config.Load(""))
+
+	mux := http.NewServeMux()
+	mux.Handle("/blog",
+		http.RedirectHandler("/blog/", http.StatusMovedPermanently))
+	mux.HandleFunc("/blog/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(`<html><head><link href="feed.xml" rel="alternate" type="application/rss+xml"></head></html>`))
+	})
+	mux.HandleFunc("/blog/feed.xml", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/rss+xml")
+		w.Write([]byte(`<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0">
+  <channel>
+	  <title>Example</title>
+	  <link>https://example.org/</link>
+  </channel>
+</rss>`))
+	})
+
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	found, err := NewSubscriptionFinder().FindSubscriptions(t.Context(),
+		fetcher.NewRequestBuilder(), server.URL+"/blog", "", "")
+	require.NoError(t, err)
+	require.Len(t, found, 1, "Incorrect number of subscriptions returned")
+	assert.Equal(t, server.URL+"/blog/feed.xml", found[0].URL,
+		"Incorrect subscription URL")
 }

@@ -75,11 +75,12 @@ func (f *SubscriptionFinder) FindSubscriptions(ctx context.Context,
 	}
 
 	// Step 1) Check if the website URL is already a feed.
-	if feed, err := parser.ParseBytes(resp.EffectiveURL(), body); err == nil {
+	websiteURL = resp.EffectiveURL()
+	if feed, err := parser.ParseBytes(websiteURL, body); err == nil {
 		f.feedDownloaded = true
-		s := NewSubscription(feed.Title, resp.EffectiveURL())
+		s := NewSubscription(feed.Title, websiteURL)
 		if s.Title == "" {
-			s.Title = resp.EffectiveURL()
+			s.Title = websiteURL
 		}
 		return Subscriptions{s}, nil
 	}
