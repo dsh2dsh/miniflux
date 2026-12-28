@@ -130,7 +130,7 @@ func (self *jsonFeed) entryAuthor(entry *model.Entry) string {
 func joinJsonAuthors(authors iter.Seq[*json.Author]) string {
 	var names []string
 	for author := range authors {
-		if author.Name != "" {
+		if strings.TrimSpace(author.Name) != "" {
 			names = append(names, author.Name)
 		}
 	}
