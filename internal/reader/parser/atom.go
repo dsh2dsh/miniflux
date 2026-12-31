@@ -2,8 +2,10 @@ package parser
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"iter"
+	"mime"
 	"net/url"
 	"slices"
 	"strconv"
@@ -211,7 +213,7 @@ func (self *atomEntry) published() time.Time {
 }
 
 func (self *atomEntry) itemURL() *url.URL {
-	link := self.atom.GetLink()
+	link := self.bestLink()
 	if link == "" {
 		link = self.atom.ID
 	}
@@ -223,6 +225,63 @@ func (self *atomEntry) itemURL() *url.URL {
 		return u
 	}
 	return self.feed.ResolveReference(u)
+}
+
+func (self *atomEntry) bestLink() string {
+	if len(self.atom.Links) == 0 {
+		return ""
+	}
+
+	type orderedLink struct {
+		link  *atom.Link
+		order int
+	}
+
+	links := make([]orderedLink, 0, len(self.atom.Links))
+	for _, link := range self.atom.Links {
+		if o, ok := atomLinkOrder(link); ok {
+			links = append(links, orderedLink{link, o})
+		}
+	}
+
+	if len(links) == 0 {
+		return ""
+	}
+
+	slices.SortStableFunc(links, func(a, b orderedLink) int {
+		return cmp.Compare(a.order, b.order)
+	})
+	return links[0].link.Href
+}
+
+func atomLinkOrder(link *atom.Link) (int, bool) {
+	if strings.TrimSpace(link.Href) == "" {
+		return 0, false
+	}
+
+	alternate := strings.EqualFold(link.Rel, "alternate")
+
+	var htmlType bool
+	switch linkType := strings.TrimSpace(link.Type); linkType {
+	case "":
+		htmlType = true
+	default:
+		mediaType, _, err := mime.ParseMediaType(linkType)
+		if err == nil {
+			htmlType = mediaType == "text/html" ||
+				mediaType == "application/xhtml+xml"
+		}
+	}
+
+	switch {
+	case alternate && htmlType:
+		return 0, true
+	case link.Rel == "" && htmlType:
+		return 1, true
+	case alternate:
+		return 2, true
+	}
+	return 0, false
 }
 
 func (self *atomEntry) commentsURL() string {

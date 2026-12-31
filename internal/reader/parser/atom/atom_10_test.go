@@ -1885,3 +1885,114 @@ func TestParseFeedWithUnqualifiedLangAttribute(t *testing.T) {
 	require.NotNil(t, feed)
 	assert.Empty(t, feed.Language())
 }
+
+func TestParseAtom10EntryLinkPrefersHTMLAlternate(t *testing.T) {
+	data := `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+	<title>Example Feed</title>
+	<link rel="alternate" type="text/html" href="https://example.org/"/>
+	<updated>2026-12-22T10:00:00Z</updated>
+	<entry>
+	<title>Post</title>
+	<id>https://example.org/posts/1</id>
+	<link rel="alternate" type="application/json" href="https://example.org/posts/1.json"/>
+	<link rel="alternate" type="text/html" href="https://example.org/posts/1.html"/>
+	<updated>2026-12-22T10:00:00Z</updated>
+	</entry>
+</feed>`
+
+	feed, err := parser.ParseBytes("https://example.org/feed.atom", []byte(data))
+	require.NoError(t, err)
+	require.NotNil(t, feed)
+
+	require.Len(t, feed.Entries, 1, "Expected 1 entry")
+	assert.Equal(t, "https://example.org/posts/1.html", feed.Entries[0].URL,
+		"Unexpected entry URL")
+}
+
+func TestParseAtom10EntryLinkFallsBackToNonHTMLAlternate(t *testing.T) {
+	data := `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+	<title>Example Feed</title>
+	<link rel="alternate" type="text/html" href="https://example.org/"/>
+	<updated>2026-12-22T10:00:00Z</updated>
+	<entry>
+	<title>Post</title>
+	<id>https://example.org/posts/1</id>
+	<link rel="alternate" type="application/json" href="https://example.org/posts/1.json"/>
+	<updated>2026-12-22T10:00:00Z</updated>
+	</entry>
+</feed>`
+
+	feed, err := parser.ParseBytes("https://example.org/feed.atom", []byte(data))
+	require.NoError(t, err)
+	require.NotNil(t, feed)
+
+	require.Len(t, feed.Entries, 1, "Expected 1 entry")
+	assert.Equal(t, "https://example.org/posts/1.json", feed.Entries[0].URL,
+		"Unexpected entry URL")
+}
+
+func TestParseAtom10EntryLinkHTMLAlternateMediaTypes(t *testing.T) {
+	tests := []struct {
+		name  string
+		links string
+		want  string
+	}{
+		{
+			name:  "media type with a charset parameter",
+			links: `<link rel="alternate" type="application/json" href="https://example.org/posts/1.json"/><link rel="alternate" type="text/html; charset=utf-8" href="https://example.org/posts/1.html"/>`,
+			want:  "https://example.org/posts/1.html",
+		},
+		{
+			name:  "media type in another letter case",
+			links: `<link rel="alternate" type="application/json" href="https://example.org/posts/1.json"/><link rel="alternate" type="Text/HTML" href="https://example.org/posts/1.html"/>`,
+			want:  "https://example.org/posts/1.html",
+		},
+		{
+			name:  "empty href on the HTML alternate",
+			links: `<link rel="alternate" type="text/html" href=""/><link rel="alternate" type="application/json" href="https://example.org/posts/1.json"/>`,
+			want:  "https://example.org/posts/1.json",
+		},
+		{
+			name:  "XHTML alternate after a JSON one",
+			links: `<link rel="alternate" type="application/json" href="https://example.org/posts/1.json"/><link rel="alternate" type="application/xhtml+xml" href="https://example.org/posts/1.xhtml"/>`,
+			want:  "https://example.org/posts/1.xhtml",
+		},
+		{
+			name:  "XHTML alternate before an untyped one",
+			links: `<link rel="alternate" type="application/xhtml+xml" href="https://example.org/posts/1.xhtml"/><link rel="alternate" href="https://example.org/posts/1.other"/>`,
+			want:  "https://example.org/posts/1.xhtml",
+		},
+		{
+			name:  "XHTML alternate with a charset parameter",
+			links: `<link rel="alternate" type="application/json" href="https://example.org/posts/1.json"/><link rel="alternate" type="application/xhtml+xml; charset=utf-8" href="https://example.org/posts/1.xhtml"/>`,
+			want:  "https://example.org/posts/1.xhtml",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+	<title>Example Feed</title>
+	<link rel="alternate" type="text/html" href="https://example.org/"/>
+	<updated>2026-12-22T10:00:00Z</updated>
+	<entry>
+	<title>Post</title>
+	<id>https://example.org/posts/1</id>
+  ` + tt.links + `
+  <updated>2026-12-22T10:00:00Z</updated>
+	</entry>
+</feed>`
+
+			feed, err := parser.ParseBytes("https://example.org/feed.atom", []byte(data))
+			require.NoError(t, err)
+			require.NotNil(t, feed)
+
+			require.Len(t, feed.Entries, 1, "Expected 1 entry")
+			assert.Equal(t, tt.want, feed.Entries[0].URL,
+				"Unexpected entry URL")
+		})
+	}
+}
