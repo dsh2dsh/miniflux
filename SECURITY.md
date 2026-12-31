@@ -14,10 +14,34 @@ Duplicates and issues already fixed on `main` will be closed without reply.
 
 ## Out of Scope
 
+The behaviors below are intentional.
+
+### Rate Limiting
+
 Miniflux intentionally delegates rate limiting for incoming HTTP requests to the reverse proxy.
 
 - Missing rate limiting, brute-force protection, or account lockout is out of scope for all endpoints, including the login page and the APIs.
 - Resource exhaustion is out of scope when it results solely from a high volume of requests, including the expected CPU cost of password verification.
+
+### Credentials Separate from the Password
+
+API keys, passkeys, and Fever and Google Reader credentials are managed separately from the account password.
+
+- Creating or changing them from a signed-in session does not require the current password.
+- Changing the password signs out other web sessions, but does not revoke these credentials. If you suspect a compromise, review and revoke them too.
+- An API key grants full access to its account, including changing the password. API keys with limited permissions are not supported.
+
+### Proxies Configured by the Administrator
+
+Proxies set with `HTTP_CLIENT_PROXY`, `HTTP_CLIENT_PROXIES`, `HTTP_PROXY`, or `HTTPS_PROXY` are trusted. The proxy decides which destinations are allowed, so reaching a private network through it is out of scope.
+
+This does not apply to the proxy URLs that users set on their feeds.
+
+### NAT64 with a Network-Specific Prefix
+
+A NAT64 prefix chosen by the network operator looks like any other public IPv6 address, so Miniflux cannot check the IPv4 address embedded in it. The gateway decides which destinations are allowed, so reaching a private network through it is out of scope. Block private IPv4 addresses on the gateway.
+
+This does not apply to the reserved prefixes `64:ff9b::/96` and `64:ff9b:1::/48`, which Miniflux checks.
 
 ## Reporting a Vulnerability
 
